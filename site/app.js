@@ -8,7 +8,7 @@
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel))
   const root = document.documentElement
   const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
-  const fineQuery = window.matchMedia('(hover: hover) and (pointer: fine)')
+  const fineQuery = window.matchMedia('(hover: hover) and (pointer: fine) and (min-width: 768px)')
   const reduced = () => motionQuery.matches
   const { gsap, ScrollTrigger, SplitText, ScrambleTextPlugin } = window
 
@@ -74,7 +74,6 @@
   const picks = $$('.pick')
   const bars = $$('.hero .bar')
   const hots = $$('.hot')
-  const bandWords = $$('.band [data-t]')
   const sweep = $('.sweep')
   const label = $('#win-label')
   const caption = $('#caption')
@@ -107,9 +106,17 @@
       restart(sweep, 'run')
     }
     picks.forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)))
+    // No celular a linha de atalhos desliza: traz o atual para a vista, sem mexer na rolagem da página.
+    const row = picks[0].parentElement
+    if (row.scrollWidth > row.clientWidth) {
+      const b = picks[i]
+      if (b)
+        row.scrollTo({ left: b.offsetLeft - row.offsetLeft - 20, behavior: reduced() ? 'auto' : 'smooth' })
+    }
     bars.forEach((b, k) => b.classList.toggle('on', k === tool.bar))
     hots.forEach((h) => h.classList.toggle('on', Number(h.dataset.tool) === i))
-    bandWords.forEach((w) => w.classList.toggle('on', Number(w.dataset.t) === i))
+    // inclui as cópias da faixa que roda sozinha no celular
+    $$('.band [data-t]').forEach((w) => w.classList.toggle('on', Number(w.dataset.t) === i))
     winIcon.setAttribute('href', `#i-${tool.icon}`)
     if (animate && !reduced()) {
       gsap.to(label, { duration: 0.6, scrambleText: { text: tool.label, chars: 'lowerCase', speed: 0.8 } })
@@ -403,18 +410,6 @@
         ease: 'none',
         scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true },
       })
-      const band = $('#band')
-      gsap.to(band, {
-        x: () => -(band.scrollWidth - band.parentElement.clientWidth + 96),
-        ease: 'none',
-        scrollTrigger: {
-          trigger: '.band-wrap',
-          start: 'top bottom',
-          end: 'bottom top',
-          scrub: 0.8,
-          invalidateOnRefresh: true,
-        },
-      })
 
       /* ---- Títulos e parágrafos: linhas subindo ao entrar na tela ---- */
       for (const el of $$('h2, .side .body, .fact .body')) {
@@ -511,6 +506,127 @@
       }
     },
   )
+
+  /* ================= Faixa de nomes ================= */
+  // Computador: desliza junto com a rolagem. Celular: passa sozinha, sem parar.
+  const band = $('#band')
+  const bandMM = gsap.matchMedia()
+  bandMM.add('(min-width: 768px) and (prefers-reduced-motion: no-preference)', () => {
+    gsap.to(band, {
+      x: () => -(band.scrollWidth - band.parentElement.clientWidth + 96),
+      ease: 'none',
+      scrollTrigger: {
+        trigger: '.band-wrap',
+        start: 'top bottom',
+        end: 'bottom top',
+        scrub: 0.8,
+        invalidateOnRefresh: true,
+      },
+    })
+  })
+  bandMM.add('(max-width: 767px) and (prefers-reduced-motion: no-preference)', () => {
+    const originals = Array.from(band.children)
+    const clones = originals.map((el) => {
+      const c = el.cloneNode(true)
+      band.append(c)
+      return c
+    })
+    // As cópias não herdam o estado da animação de entrada.
+    gsap.set(clones, { clearProps: 'all' })
+    // Uma volta = do primeiro nome até a cópia dele: emenda sem salto.
+    const lap = () => clones[0].offsetLeft - originals[0].offsetLeft
+    const loop = gsap.to(band, {
+      x: () => -lap(),
+      duration: () => lap() / 70,
+      ease: 'none',
+      repeat: -1,
+      invalidateOnRefresh: true,
+    })
+    // Só gasta bateria quando a faixa está na tela.
+    ScrollTrigger.create({
+      trigger: '.band-wrap',
+      start: 'top bottom',
+      end: 'bottom top',
+      onToggle: (self) => (self.isActive ? loop.play() : loop.pause()),
+    })
+    return () => clones.forEach((c) => c.remove())
+  })
+
+  /* ================= Celular: tocar numa ferramenta mostra a tela dela ================= */
+  // Sem mouse não há prévia seguindo o cursor; então a tela abre dentro da própria linha.
+  const touchQuery = window.matchMedia('(hover: none), (max-width: 767px)')
+  const shotRows = $$('.row[data-shot]')
+  let openRow = null
+
+  function setRowA11y() {
+    for (const row of shotRows) {
+      if (touchQuery.matches) {
+        row.setAttribute('role', 'button')
+        row.setAttribute('tabindex', '0')
+        row.setAttribute('aria-expanded', String(row === openRow))
+      } else {
+        row.removeAttribute('role')
+        row.removeAttribute('tabindex')
+        row.removeAttribute('aria-expanded')
+        if (row === openRow) closeShot(row, true)
+      }
+    }
+  }
+
+  function openShot(row) {
+    let fig = $('.row-shot', row)
+    if (!fig) {
+      fig = document.createElement('span')
+      fig.className = 'row-shot'
+      const img = document.createElement('img')
+      img.src = row.dataset.shot
+      img.alt = `Tela: ${$('.nm', row).textContent.trim()}`
+      img.width = 1440
+      img.height = 900
+      img.decoding = 'async'
+      fig.append(img)
+      row.append(fig)
+    }
+    openRow = row
+    row.classList.add('is-open')
+    row.setAttribute('aria-expanded', 'true')
+    gsap.fromTo(
+      fig,
+      { height: 0, autoAlpha: 0 },
+      {
+        height: 'auto',
+        autoAlpha: 1,
+        duration: reduced() ? 0.2 : 0.6,
+        ease: 'expo.out',
+        onComplete: () => ScrollTrigger.refresh(),
+      },
+    )
+  }
+
+  function closeShot(row, now = false) {
+    const fig = $('.row-shot', row)
+    if (openRow === row) openRow = null
+    row.classList.remove('is-open')
+    if (row.hasAttribute('aria-expanded')) row.setAttribute('aria-expanded', 'false')
+    if (fig) gsap.to(fig, { height: 0, autoAlpha: 0, duration: now ? 0 : 0.35, ease: 'power2.in' })
+  }
+
+  function toggleShot(row) {
+    const wasOpen = openRow === row
+    if (openRow) closeShot(openRow)
+    if (!wasOpen) openShot(row)
+  }
+
+  for (const row of shotRows) {
+    row.addEventListener('click', () => touchQuery.matches && toggleShot(row))
+    row.addEventListener('keydown', (e) => {
+      if (!touchQuery.matches || (e.key !== 'Enter' && e.key !== ' ')) return
+      e.preventDefault()
+      toggleShot(row)
+    })
+  }
+  setRowA11y()
+  touchQuery.addEventListener?.('change', setRowA11y)
 
   motionQuery.addEventListener?.('change', play)
   show(0, false)
