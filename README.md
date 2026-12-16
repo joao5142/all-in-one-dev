@@ -186,6 +186,8 @@ Opcionais, só para algumas funções:
 
 O projeto é aberto (licença MIT): faça um **fork** no GitHub (botão "Fork" no alto da página), clone o seu fork e mude o que quiser. Para mandar uma melhoria de volta, abra um pull request.
 
+O título do pull request segue o [Conventional Commits](https://www.conventionalcommits.org/pt-br/): `tipo(escopo): o que muda`, em português e no imperativo. Exemplos: `feat(sql): exportar resultado em Excel`, `fix(wiki): nota abrindo vazia`, `chore(deps): atualizar o Electron`. Os tipos mais usados são `feat` (função nova), `fix` (correção), `docs`, `refactor`, `test`, `ci` e `chore`. A descrição já abre com um modelo para preencher.
+
 Antes de abrir o pull request, rode `npm run check` (tipos, lint e testes). Para mudanças de tela, rode também os testes de ponta a ponta (`npm run e2e`, veja [e2e/README.md](e2e/README.md)). Nunca inclua o seu `.env`: ele já fica fora do git.
 
 As dependências ficam com a versão exata no `package.json` (sem `^` nem `~`), e o `.npmrc` só deixa instalar versões publicadas há pelo menos 7 dias. Ao adicionar um pacote com `npm install <pacote>`, ele já entra assim. Se o npm recusar uma versão recém-lançada (`ETARGET`), espere a semana passar em vez de desligar a regra.
