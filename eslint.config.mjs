@@ -61,6 +61,11 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
+  // Página do projeto (GitHub Pages): JavaScript puro que roda no navegador.
+  {
+    files: ['site/**/*.js'],
+    languageOptions: { globals: globals.browser, sourceType: 'script' },
+  },
   {
     files: ['src/main/**/*.ts', 'src/preload/**/*.ts', 'src/mcp/**/*.ts', '*.config.ts'],
     languageOptions: { globals: globals.node },

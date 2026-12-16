@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <title>All in One Dev · horas, notas, SQL e IA de quem programa</title>
+    <meta
+      name="description"
+      content="App desktop grátis e de código aberto que junta horas, notas, wiki, HTTP, SQL e um assistente de IA, tudo em arquivos no seu computador."
+    />
+    <meta property="og:title" content="All in One Dev" />
+    <meta
+      property="og:description"
+      content="Horas, notas, SQL e IA de quem programa num app só, nos seus arquivos."
+    />
+    <meta property="og:image" content="assets/horas.png" />
+    <link rel="icon" href="assets/icon.png" />
+    <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <div class="page" id="topo">
+      <header class="nav rise">
+        <a class="brand" href="#topo"
+          ><img src="assets/icon.png" alt="" width="28" height="28" />All in One Dev</a
+        >
+        <nav aria-label="Principal">
+          <a class="lnk" href="#ferramentas">Ferramentas</a>
+          <a class="lnk" href="#seus-dados">Seus dados</a>
+          <a class="lnk" href="https://github.com/joao5142/all-in-one-dev">GitHub</a>
+          <a class="btn btn-sm" href="https://github.com/joao5142/all-in-one-dev/releases/latest">Baixar</a>
+        </nav>
+      </header>
+
+      <main>
+        <section class="hero">
+          <div class="hero-text">
+            <div
+              class="mark rise d1"
+              role="img"
+              aria-label="Marca do All in One Dev: cinco barras, a da ferramenta aberta acesa"
+            >
+              <span class="bar b1"></span><span class="bar b2"></span><span class="bar b3"></span
+              ><span class="bar b4"></span><span class="bar b5"></span>
+            </div>
+            <p class="meta rise d1">v1.1.0 · Windows, macOS e Linux · código aberto</p>
+            <h1>
+              <span class="w"><span>Horas,</span></span> <span class="w"><span>notas,</span></span>
+              <span class="w"><span>SQL</span></span> <span class="w"><span>e</span></span>
+              <span class="w"><span>IA</span></span> <span class="w"><span>de</span></span>
+              <span class="w"><span>quem</span></span> <span class="w"><span>programa</span></span
+              ><span class="h1-muted">
+                <span class="w"><span>num</span></span> <span class="w"><span>app</span></span>
+                <span class="w"><span>só,</span></span> <span class="w"><span>nos</span></span>
+                <span class="w"><span>seus</span></span> <span class="w"><span>arquivos</span></span></span
+              >
+            </h1>
+            <p class="lead rise d2">
+              Catorze ferramentas que viviam em abas e apps separados. Tudo o que você cria vira arquivo comum
+              numa pasta sua, em Markdown, JSON ou .http, e nada vai para a nuvem sem você pedir.
+            </p>
+            <div class="actions rise d3">
+              <a class="btn" href="https://github.com/joao5142/all-in-one-dev/releases/latest">
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 4v12" />
+                  <path d="m6 10 6 6 6-6" />
+                  <path d="M5 20h14" />
+                </svg>
+                Baixar para Windows
+              </a>
+              <a class="lnk" href="https://github.com/joao5142/all-in-one-dev">Ver o código no GitHub</a>
+            </div>
+            <div class="picker rise d3">
+              <p class="small">Troque de ferramenta como no app</p>
+              <div class="picks">
+                <button class="pick" type="button" data-i="0" aria-pressed="true">
+                  <span class="keys"><kbd>Ctrl</kbd><kbd>6</kbd></span
+                  >Horas<span class="prog"></span>
+                </button>
+                <button class="pick" type="button" data-i="1" aria-pressed="false">
+                  <span class="keys"><kbd>Ctrl</kbd><kbd>1</kbd></span
+                  >Código<span class="prog"></span>
+                </button>
+                <button class="pick" type="button" data-i="2" aria-pressed="false">
+                  <span class="keys"><kbd>Ctrl</kbd><kbd>7</kbd></span
+                  >Assistente<span class="prog"></span>
+                </button>
+                <button class="pick" type="button" data-i="3" aria-pressed="false">
+                  <span class="keys"><kbd>Ctrl</kbd><kbd>3</kbd></span
+                  >Diagramas<span class="prog"></span>
+                </button>
+                <button class="pick" type="button" data-i="4" aria-pressed="false">
+                  <span class="keys"><kbd>Ctrl</kbd><kbd>4</kbd></span
+                  >Notas<span class="prog"></span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-shot bleed">
+            <div class="win">
+              <div class="tilt">
+                <div class="window">
+                  <div class="titlebar">
+                    <span></span><span></span><span></span>
+                    <p>All in One Dev · <span id="win-label">Horas</span></p>
+                  </div>
+                  <div class="screen">
+                    <img
+                      class="shot is-active"
+                      src="assets/horas.png"
+                      alt="Tela Horas do All in One Dev"
+                      width="1440"
+                      height="900"
+                    />
+                    <img
+                      class="shot"
+                      src="assets/codigo.png"
+                      alt="Tela Código do All in One Dev"
+                      width="1440"
+                      height="900"
+                      loading="lazy"
+                    />
+                    <img
+                      class="shot"
+                      src="assets/assistente.png"
+                      alt="Tela Assistente do All in One Dev"
+                      width="1440"
+                      height="900"
+                      loading="lazy"
+                    />
+                    <img
+                      class="shot"
+                      src="assets/diagramas.png"
+                      alt="Tela Diagramas do All in One Dev"
+                      width="1440"
+                      height="900"
+                      loading="lazy"
+                    />
+                    <img
+                      class="shot"
+                      src="assets/notas.png"
+                      alt="Tela Notas do All in One Dev"
+                      width="1440"
+                      height="900"
+                      loading="lazy"
+                    />
+                    <div class="sweep" aria-hidden="true"><i></i></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p class="caption" aria-live="polite">
+              <span class="cap-dot"></span
+              ><span id="caption">Horas: o mês de cada projeto e o relatório em PDF com a sua marca</span>
+            </p>
+          </div>
+        </section>
+
+        <div class="band-wrap" aria-hidden="true">
+          <div class="band" id="band">
+            <span>Início</span><span data-t="0">Horas</span><span data-t="2">Assistente</span
+            ><span data-t="4">Notas</span><span>Wiki</span><span>Docs</span><span>Foco</span
+            ><span>Propostas</span><span>Projetos</span><span>HTTP</span><span>SQL</span
+            ><span data-t="1">Código</span><span>XML</span><span data-t="3">Diagramas</span>
+          </div>
+        </div>
+
+        <section id="ferramentas" class="sec">
+          <div class="sec-in split">
+            <div class="side" data-reveal>
+              <p class="count" id="count">14</p>
+              <h2>ferramentas, um atalho e uma pasta cada</h2>
+              <p class="body">
+                A paleta de comandos acha qualquer uma, e qualquer arquivo, com <kbd>Ctrl K</kbd>.
+              </p>
+            </div>
+            <div class="list">
+              <div class="group">
+                <p class="small" data-reveal>Dia a dia</p>
+                <div class="row" data-reveal data-c="139,152,255">
+                  <span class="nm"><i class="dot"></i>Início</span
+                  ><span class="tx">Tarefas do dia, o mês nas Horas, o foco e uma pergunta rápida</span
+                  ><span class="key">Ctrl 0</span>
+                </div>
+                <div class="row" data-reveal data-c="92,200,168">
+                  <span class="nm"><i class="dot"></i>Horas</span
+                  ><span class="tx">O que foi feito em cada projeto, mês a mês, e o relatório em PDF</span
+                  ><span class="key">Ctrl 6</span>
+                </div>
+                <div class="row" data-reveal data-c="169,147,255">
+                  <span class="nm"><i class="dot"></i>Assistente</span
+                  ><span class="tx">Chat com IA que lê e organiza seus arquivos</span
+                  ><span class="key">Ctrl 7</span>
+                </div>
+                <div class="row" data-reveal data-c="240,180,92">
+                  <span class="nm"><i class="dot"></i>Notas</span
+                  ><span class="tx">Markdown, texto ou código, com pastas, tags e prévia</span
+                  ><span class="key">Ctrl 4</span>
+                </div>
+                <div class="row" data-reveal data-c="168,214,114">
+                  <span class="nm"><i class="dot"></i>Wiki</span
+                  ><span class="tx">Cofres do Obsidian com links, imagens e Mermaid</span
+                  ><span class="key">Ctrl 8</span>
+                </div>
+                <div class="row" data-reveal data-c="147,174,240">
+                  <span class="nm"><i class="dot"></i>Docs</span
+                  ><span class="tx">ADR, RFC, postmortem e runbook com modelo e PDF</span
+                  ><span class="key">Ctrl 9</span>
+                </div>
+                <div class="row" data-reveal data-c="243,139,109">
+                  <span class="nm"><i class="dot"></i>Foco</span
+                  ><span class="tx">Pomodoro, foco em tela cheia e sequência de dias</span
+                  ><span class="key">Ctrl 5</span>
+                </div>
+              </div>
+              <div class="group">
+                <p class="small" data-reveal>Empresa</p>
+                <div class="row" data-reveal data-c="111,211,148">
+                  <span class="nm"><i class="dot"></i>Propostas</span
+                  ><span class="tx">Orçamentos por hora, valor fixo ou etapa, com PDF</span
+                  ><span class="key"></span>
+                </div>
+              </div>
+              <div class="group">
+                <p class="small" data-reveal>Ferramentas</p>
+                <div class="row" data-reveal data-c="156,186,216">
+                  <span class="nm"><i class="dot"></i>Projetos</span
+                  ><span class="tx">O git de todos os repositórios e comandos em um clique</span
+                  ><span class="key"></span>
+                </div>
+                <div class="row" data-reveal data-c="215,138,230">
+                  <span class="nm"><i class="dot"></i>HTTP</span
+                  ><span class="tx">Requisições em arquivos .http, com ambientes e segredos</span
+                  ><span class="key"></span>
+                </div>
+                <div class="row" data-reveal data-c="124,196,240">
+                  <span class="nm"><i class="dot"></i>SQL</span
+                  ><span class="tx">MySQL, PostgreSQL e SQLite, com travas para produção</span
+                  ><span class="key"></span>
+                </div>
+                <div class="row" data-reveal data-c="111,168,255">
+                  <span class="nm"><i class="dot"></i>Código</span
+                  ><span class="tx">Formatar, validar e comparar nove linguagens</span
+                  ><span class="key">Ctrl 1</span>
+                </div>
+                <div class="row" data-reveal data-c="82,198,220">
+                  <span class="nm"><i class="dot"></i>XML</span
+                  ><span class="tx">Árvore, XPath, conversão para JSON e o padrão TISS</span
+                  ><span class="key">Ctrl 2</span>
+                </div>
+                <div class="row" data-reveal data-c="236,140,196">
+                  <span class="nm"><i class="dot"></i>Diagramas</span
+                  ><span class="tx">Banco a partir de SQL ou DBML, e Mermaid</span
+                  ><span class="key">Ctrl 3</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="seus-dados" class="sec">
+          <div class="sec-in">
+            <h2 class="h2-wide" data-reveal>Seus dados ficam na sua máquina</h2>
+            <div class="facts">
+              <div class="fact" data-reveal>
+                <div class="draw"></div>
+                <p class="ft">Arquivos comuns</p>
+                <p class="body">
+                  Notas, wiki, horas e requisições ficam numa pasta que você escolhe. Abra com qualquer
+                  editor, versione com git.
+                </p>
+              </div>
+              <div class="fact" data-reveal>
+                <div class="draw"></div>
+                <p class="ft">A IA não sai da pasta</p>
+                <p class="body">
+                  O assistente só lê e altera dentro da biblioteca. Quem garante é o app, e o .env e as chaves
+                  nunca são abertos.
+                </p>
+              </div>
+              <div class="fact" data-reveal>
+                <div class="draw"></div>
+                <p class="ft">SQL só leitura por padrão</p>
+                <p class="body">
+                  MySQL, PostgreSQL e SQLite abrem travados. Para alterar dados, você destrava e vê a prévia
+                  antes.
+                </p>
+              </div>
+              <div class="fact" data-reveal>
+                <div class="draw"></div>
+                <p class="ft">Atualização conferida</p>
+                <p class="body">
+                  Versões novas vêm do GitHub, com o arquivo conferido antes de instalar. Nunca volta versão.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="baixar" class="sec">
+          <div class="sec-in split">
+            <div class="side" data-reveal>
+              <h2>Baixar</h2>
+              <p class="body">
+                Versão 1.1.0, grátis, sob licença MIT. O instalador do Windows e o AppImage se atualizam
+                sozinhos.
+              </p>
+            </div>
+            <div class="list">
+              <a class="row dl" data-reveal href="https://github.com/joao5142/all-in-one-dev/releases/latest"
+                ><span class="nm">Windows</span><span class="tx">Instalador ou versão portátil (.exe)</span
+                ><span class="key">se atualiza sozinho</span
+                ><svg
+                  class="arr"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 12h14" />
+                  <path d="m13 6 6 6-6 6" /></svg
+              ></a>
+              <a class="row dl" data-reveal href="https://github.com/joao5142/all-in-one-dev/releases/latest"
+                ><span class="nm">macOS</span><span class="tx">Imagem de disco (.dmg)</span
+                ><span class="key">ainda sem assinatura</span
+                ><svg
+                  class="arr"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 12h14" />
+                  <path d="m13 6 6 6-6 6" /></svg
+              ></a>
+              <a class="row dl" data-reveal href="https://github.com/joao5142/all-in-one-dev/releases/latest"
+                ><span class="nm">Linux</span><span class="tx">AppImage ou pacote .deb</span
+                ><span class="key">AppImage se atualiza</span
+                ><svg
+                  class="arr"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 12h14" />
+                  <path d="m13 6 6 6-6 6" /></svg
+              ></a>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="foot">
+        <span>Código aberto sob licença MIT · joao.dev</span>
+        <a class="lnk" href="https://github.com/joao5142/all-in-one-dev"
+          >github.com/joao5142/all-in-one-dev</a
+        >
+      </footer>
+    </div>
+  </body>
+</html>

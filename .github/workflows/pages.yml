@@ -1,0 +1,57 @@
+# Publica a página do projeto (pasta site/) no GitHub Pages a cada mudança nela na main.
+# Endereço: https://joao5142.github.io/all-in-one-dev/
+name: Página
+
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', 'docs/screenshots/**', 'resources/icon.png', '.github/workflows/pages.yml']
+  workflow_dispatch:
+
+# Por padrão, só leitura. Só o job de publicar pode escrever no Pages.
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Montar a página
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # As imagens vêm dos prints do README, para não guardar cópias no repositório.
+      - name: Juntar os arquivos
+        run: |
+          mkdir -p _site/assets
+          cp -r site/. _site/
+          cp resources/icon.png _site/assets/icon.png
+          cp docs/screenshots/escuro/02-horas.png _site/assets/horas.png
+          cp docs/screenshots/escuro/12-codigo.png _site/assets/codigo.png
+          cp docs/screenshots/escuro/03-assistente.png _site/assets/assistente.png
+          cp docs/screenshots/escuro/14-diagramas.png _site/assets/diagramas.png
+          cp docs/screenshots/escuro/04-notas.png _site/assets/notas.png
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    name: Publicar
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
