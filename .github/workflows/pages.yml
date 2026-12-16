@@ -5,7 +5,14 @@ name: Página
 on:
   push:
     branches: [main]
-    paths: ['site/**', 'docs/screenshots/**', 'resources/icon.png', '.github/workflows/pages.yml']
+    paths:
+      [
+        'site/**',
+        'docs/screenshots/**',
+        'resources/icon.png',
+        'package-lock.json',
+        '.github/workflows/pages.yml',
+      ]
   workflow_dispatch:
 
 # Por padrão, só leitura. Só o job de publicar pode escrever no Pages.
@@ -32,14 +39,32 @@ jobs:
           cp -r site/. _site/
           cp resources/icon.png _site/assets/icon.png
           cp docs/screenshots/escuro/*.png _site/assets/telas/
-      # Versão no endereço do CSS e do JS: o navegador nunca mistura a página nova com arquivos antigos do cache.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # GSAP: a versão fixada no package-lock (o Dependabot acompanha). Baixa só esse pacote,
+      # confere a assinatura com a do lock e copia os arquivos prontos para vendor/.
+      - name: Copiar o GSAP
+        run: |
+          ver=$(node -p "require('./package-lock.json').packages['node_modules/gsap'].version")
+          want=$(node -p "require('./package-lock.json').packages['node_modules/gsap'].integrity")
+          mkdir -p "$RUNNER_TEMP/gsap" _site/vendor
+          npm pack "gsap@$ver" --ignore-scripts --pack-destination "$RUNNER_TEMP/gsap" --json > "$RUNNER_TEMP/gsap/pack.json"
+          got=$(node -p "require(process.argv[1])[0].integrity" "$RUNNER_TEMP/gsap/pack.json")
+          test "$got" = "$want"
+          tar -xzf "$RUNNER_TEMP/gsap/gsap-$ver.tgz" -C "$RUNNER_TEMP/gsap"
+          for f in gsap ScrollTrigger SplitText ScrambleTextPlugin; do
+            cp "$RUNNER_TEMP/gsap/package/dist/$f.min.js" _site/vendor/
+          done
+      # Versão no endereço de cada CSS e JS: o navegador nunca mistura a página nova com arquivos antigos do cache.
       - name: Versionar CSS e JS
         run: |
-          css=$(sha256sum _site/styles.css | cut -c1-10)
-          js=$(sha256sum _site/app.js | cut -c1-10)
-          sed -i "s|href=\"styles.css\"|href=\"styles.css?v=$css\"|; s|src=\"app.js\"|src=\"app.js?v=$js\"|" _site/index.html
-          grep -q "styles.css?v=$css" _site/index.html
-          grep -q "app.js?v=$js" _site/index.html
+          cd _site
+          for f in styles.css boot.js app.js vendor/*.js; do
+            v=$(sha256sum "$f" | cut -c1-10)
+            sed -i "s|\"$f\"|\"$f?v=$v\"|" index.html
+            grep -q "$f?v=$v" index.html
+          done
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
