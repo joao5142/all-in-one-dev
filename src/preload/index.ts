@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import { IPC, type AppCommand, type DevSuiteApi } from '../shared/ipc'
 import type { LibraryArea } from '../shared/library'
+import type { UpdateInfo } from '../shared/updates'
 
 function subscribe<T>(channel: string, listener: (payload: T) => void): () => void {
   const handler = (_event: IpcRendererEvent, payload: T): void => listener(payload)
@@ -141,6 +142,14 @@ const api: DevSuiteApi = {
   app: {
     version: () => ipcRenderer.invoke(IPC.appVersion),
     onCommand: (listener) => subscribe<AppCommand>(IPC.appCommand, listener),
+  },
+  updates: {
+    info: () => ipcRenderer.invoke(IPC.updatesInfo),
+    check: () => ipcRenderer.invoke(IPC.updatesCheck),
+    install: () => ipcRenderer.invoke(IPC.updatesInstall),
+    setAuto: (on) => ipcRenderer.invoke(IPC.updatesSetAuto, on),
+    openNotes: (version) => ipcRenderer.invoke(IPC.updatesOpenNotes, version),
+    onChanged: (listener) => subscribe<UpdateInfo>(IPC.updatesChanged, listener),
   },
 }
 

@@ -1,7 +1,8 @@
 import { create } from 'zustand'
 import { useNav } from '@/app/nav-store'
 
-export type SettingsSection = 'aparencia' | 'biblioteca' | 'horas' | 'assistente' | 'foco' | 'atalhos'
+export type SettingsSection =
+  'aparencia' | 'biblioteca' | 'horas' | 'assistente' | 'foco' | 'atualizacoes' | 'atalhos'
 
 interface SettingsNavState {
   /** Seção pedida por outra tela; a tela de Ajustes rola até ela. */

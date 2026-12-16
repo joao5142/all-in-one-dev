@@ -6,6 +6,7 @@ import { api } from '@/lib/api'
 import { FocusOverlay, TimerEngine, useTimer } from '@/features/focus'
 import { FirstRunDialog } from '@/platform/library/FirstRunDialog'
 import { useLibrary } from '@/platform/library/library-store'
+import { startUpdates } from '@/platform/updates/updates-store'
 import { startAppearance, useAppearance } from '@/platform/appearance/appearance-store'
 import { applyWindowIcon } from '@/platform/appearance/brand-store'
 import { CommandPalette } from './CommandPalette'
@@ -63,6 +64,7 @@ export function App() {
 function useAppEvents(): void {
   useEffect(() => startAppearance(), [])
   useEffect(() => applyWindowIcon(), [])
+  useEffect(() => startUpdates(), [])
   useEffect(() => {
     void useLibrary.getState().loadInfo()
     const offLibrary = api.library.onChanged((area) => void useLibrary.getState().refresh(area))

@@ -57,6 +57,14 @@ Não existe filtro que reconheça 100% das instruções escondidas num texto. O 
 - **Exportar no SQL** (`shared/sql-export.ts`): CSV com texto que vira fórmula neutralizado; Excel com células de texto em linha, nunca fórmula; o processo principal confere o tamanho e os tipos antes de gravar e força a extensão do arquivo.
 - **Erros do banco**: o processo principal devolve só a mensagem limpa (sem senha). Por isso esses erros não levam `cause` (o erro original pode trazer a senha); o lint marca cada um desses lugares com o motivo.
 
+## 8. Atualizações (`src/main/updater.ts`, `.github/workflows/release.yml`)
+
+- Só da Release do próprio repositório, por HTTPS; o endereço vai junto do app e a tela não consegue trocá-lo. "O que mudou" abre só `github.com/joao5142/all-in-one-dev/releases/tag/v<número>` (`atualizacoes.e2e.cjs`).
+- O instalador baixado é conferido pelo SHA-512 do `latest.yml`; nunca instala versão mais velha nem pré-lançamento; só troca o programa ao reiniciar.
+- Releases saem em rascunho e só de tags que estão na `main`; só o job de release tem permissão de escrita.
+- Busca automática pode ser desligada: aí o app não fala com o GitHub sem você pedir.
+- Sem assinatura de código, quem tomar a conta do GitHub consegue publicar uma versão. Como ligar a assinatura: [VERSOES.md](VERSOES.md).
+
 ## O que fica fora do alcance do app
 
 - Um programa malicioso rodando com o seu usuário do Windows consegue o que você consegue (inclusive abrir o cofre). As fuses tiram os atalhos mais fáceis, mas não substituem antivírus e conta separada.

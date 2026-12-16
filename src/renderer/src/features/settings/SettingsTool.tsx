@@ -19,6 +19,7 @@ import {
 } from '@/platform/appearance/appearance-store'
 import { useSettingsNav, type SettingsSection } from '@/app/settings-nav'
 import { LogoSettings } from './LogoSettings'
+import { UpdatesSettings } from './UpdatesSettings'
 
 /** Seção de Ajustes que outra ferramenta oferece (ligada em app/views.tsx). */
 export interface SettingsPanelDef {
@@ -40,6 +41,7 @@ const OWN_TOP: SectionInfo[] = [
   { id: 'biblioteca', label: 'Biblioteca e backup', description: 'Onde ficam suas notas, horas e arquivos.' },
 ]
 const OWN_BOTTOM: SectionInfo[] = [
+  { id: 'atualizacoes', label: 'Atualizações', description: 'Versão instalada e versões novas.' },
   { id: 'atalhos', label: 'Atalhos', description: 'Para ir de uma tela a outra sem o mouse.' },
 ]
 
@@ -98,6 +100,9 @@ export function SettingsTool({ panels }: { panels: SettingsPanelDef[] }) {
               </Section>
             ))}
             <Section info={OWN_BOTTOM[0]!}>
+              <UpdatesSettings />
+            </Section>
+            <Section info={OWN_BOTTOM[1]!}>
               <Shortcuts />
             </Section>
           </div>
