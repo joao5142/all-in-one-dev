@@ -1,7 +1,7 @@
 {
   "name": "dev-suite",
   "productName": "All in One Dev",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "App desktop de produtividade para devs: horas, assistente de IA, notas, wiki, docs, foco, propostas, projetos, HTTP, SQL, código, XML e diagramas em um só lugar.",
   "main": "./out/main/index.js",
   "author": "João Paulo Ferreira Neto",
@@ -23,7 +23,7 @@
     "dev": "npm run build:mcp && electron-vite dev",
     "start": "npm run build:mcp && electron-vite preview",
     "build": "npm run typecheck && electron-vite build && npm run build:mcp",
-    "build:mcp": "esbuild src/mcp/server.ts --bundle --platform=node --format=cjs --target=node18 --outfile=out/mcp/horas-mcp.cjs --log-level=warning",
+    "build:mcp": "node scripts/build-mcp.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",

@@ -27,8 +27,8 @@ Em **Ajustes → Atualizações** aparece a versão instalada e o que está acon
    git push origin v1.1.0
    ```
 
-3. O workflow **Release** (`.github/workflows/release.yml`) roda em Windows, Linux e macOS: confere que a tag está na `main` e bate com o `package.json`, roda o `npm audit`, gera os instaladores e envia tudo para uma Release **em rascunho**.
-4. No GitHub, em **Releases**, abra o rascunho, escreva o que mudou e clique em **Publish release**. Só a partir daí o app instalado enxerga a versão nova.
+3. O workflow **Release** (`.github/workflows/release.yml`) confere que a tag está na `main` e bate com o `package.json`, cria uma Release **em rascunho** com as notas montadas a partir dos títulos dos PRs e, em Windows, Linux e macOS, roda o `npm audit`, gera os instaladores e anexa ao rascunho. Leva uns 15 minutos; acompanhe na aba **Actions**.
+4. No GitHub, em **Releases**, abra o rascunho, revise as notas e os arquivos e clique em **Publish release**. Só a partir daí o app instalado enxerga a versão nova.
 
 Se algo der errado no meio, apague o rascunho e a tag (`git push --delete origin v1.1.0`), corrija por PR e comece de novo.
 
