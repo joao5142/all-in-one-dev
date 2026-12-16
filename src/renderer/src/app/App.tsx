@@ -16,7 +16,7 @@ import { ToolContext } from './tool-context'
 import { isToolId, toolById, type ToolId } from './tools'
 import { toolHueStyle } from './tool-hues'
 import { useFocusToHours } from './focus-to-hours'
-import { VIEWS } from './views'
+import { preloadViews, VIEWS } from './views'
 
 export function App() {
   const tool = useNav((s) => s.tool)
@@ -65,6 +65,8 @@ function useAppEvents(): void {
   useEffect(() => startAppearance(), [])
   useEffect(() => applyWindowIcon(), [])
   useEffect(() => startUpdates(), [])
+  // A ferramenta reaberta primeiro, as outras em seguida, em segundo plano.
+  useEffect(() => preloadViews(() => [useNav.getState().tool]), [])
   useEffect(() => {
     void useLibrary.getState().loadInfo()
     const offLibrary = api.library.onChanged((area) => void useLibrary.getState().refresh(area))
@@ -102,11 +104,20 @@ function useAppEvents(): void {
   }, [])
 }
 
-/** Enquanto a tela da ferramenta chega (só na primeira vez que ela é aberta). */
+/**
+ * Enquanto a tela da ferramenta chega (só na primeira vez, e quase sempre já
+ * pré-carregada). O texto só aparece se passar de um instante: carregamentos
+ * rápidos não piscam "Abrindo…" na tela.
+ */
 function ToolLoading() {
+  const [show, setShow] = useState(false)
+  useEffect(() => {
+    const t = setTimeout(() => setShow(true), 400)
+    return () => clearTimeout(t)
+  }, [])
   return (
     <div role="status" className="flex h-full items-center justify-center text-sm text-ink-faint">
-      Abrindo…
+      {show ? 'Abrindo…' : null}
     </div>
   )
 }

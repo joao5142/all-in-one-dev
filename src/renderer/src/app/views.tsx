@@ -1,4 +1,4 @@
-import { lazy, type ComponentType, type ReactNode } from 'react'
+import { createElement, lazy, type ComponentType, type ReactNode } from 'react'
 import { storesReady } from '@/lib/persist-storage'
 import * as assistant from '@/features/assistant'
 import * as focus from '@/features/focus'
@@ -12,26 +12,81 @@ import type { ToolId } from './tools'
  * ferramentas têm uma seção nos Ajustes. As ferramentas não se conhecem; é
  * aqui que elas se encontram.
  */
-// Cada tela vira um arquivo separado e só é baixada quando a ferramenta é aberta:
-// o app abre com o Início e o resto vem sob demanda. A tela só aparece depois
+// Cada tela vira um arquivo separado: o app abre com o Início e as outras telas são
+// carregadas logo depois, em segundo plano (preloadViews). A tela só aparece depois
 // que o estado salvo dela (abas, nota aberta…) foi lido do disco.
-function tool<P>(load: () => Promise<{ default: ComponentType<P> }>) {
-  return lazy(() => load().then(async (m) => (await storesReady(), m)))
+const loaders = new Map<ToolId, () => Promise<unknown>>()
+
+function tool<P extends object>(id: ToolId, load: () => Promise<{ default: ComponentType<P> }>) {
+  let pending: Promise<{ default: ComponentType<P> }> | null = null
+  let loaded: ComponentType<P> | null = null
+  // A mesma promessa serve ao pré-carregamento e à tela: o arquivo é lido uma vez só.
+  const get = () =>
+    (pending ??= load().then(async (m) => {
+      await storesReady()
+      loaded = m.default
+      return m
+    }))
+  loaders.set(id, get)
+  const Lazy = lazy(get) as unknown as ComponentType<P>
+  // Já carregada: monta direto, sem passar pelo Suspense. (O React segura o "Abrindo…"
+  // por pelo menos 300 ms sempre que uma tela suspende, mesmo que ela já esteja pronta.)
+  return function ToolView(props: P) {
+    return createElement(loaded ?? Lazy, props)
+  }
 }
-const Code = tool(() => import('@/features/code/view'))
-const Xml = tool(() => import('@/features/xml/view'))
-const Diagrams = tool(() => import('@/features/diagrams/view'))
-const Notes = tool(() => import('@/features/notes/view'))
-const Wiki = tool(() => import('@/features/wiki/view'))
-const Docs = tool(() => import('@/features/docs/view'))
-const Focus = tool(() => import('@/features/focus/view'))
-const Proposals = tool(() => import('@/features/proposals/view'))
-const Projects = tool(() => import('@/features/projects/view'))
-const Http = tool(() => import('@/features/http/view'))
-const Sql = tool(() => import('@/features/sql/view'))
-const Hours = tool(() => import('@/features/hours/view'))
-const Assistant = tool(() => import('@/features/assistant/view'))
-const Settings = tool(() => import('@/features/settings/view'))
+const Code = tool('code', () => import('@/features/code/view'))
+const Xml = tool('xml', () => import('@/features/xml/view'))
+const Diagrams = tool('diagrams', () => import('@/features/diagrams/view'))
+const Notes = tool('notes', () => import('@/features/notes/view'))
+const Wiki = tool('wiki', () => import('@/features/wiki/view'))
+const Docs = tool('docs', () => import('@/features/docs/view'))
+const Focus = tool('focus', () => import('@/features/focus/view'))
+const Proposals = tool('proposals', () => import('@/features/proposals/view'))
+const Projects = tool('projects', () => import('@/features/projects/view'))
+const Http = tool('http', () => import('@/features/http/view'))
+const Sql = tool('sql', () => import('@/features/sql/view'))
+const Hours = tool('hours', () => import('@/features/hours/view'))
+const Assistant = tool('assistant', () => import('@/features/assistant/view'))
+const Settings = tool('settings', () => import('@/features/settings/view'))
+
+/**
+ * Carrega as telas em segundo plano: a ferramenta aberta agora vem na hora; as outras,
+ * uma por vez, quando a janela está ociosa. Assim, abrir uma ferramenta não mostra
+ * "Abrindo…" — o arquivo dela já está pronto. Quem manda primeiro é a lista `first`.
+ */
+/**
+ * Antes de desenhar a janela: espera o estado salvo e a tela da ferramenta que vai
+ * reabrir, para ela já aparecer pronta (no máximo `limitMs`; depois desenha assim mesmo).
+ */
+export async function prepareStartupView(current: () => ToolId, limitMs = 1500): Promise<void> {
+  const ready = storesReady().then(() => loaders.get(current())?.())
+  await Promise.race([ready.catch(() => {}), new Promise((r) => setTimeout(r, limitMs))])
+}
+
+export function preloadViews(first: () => ToolId[]): () => void {
+  let stopped = false
+  let queue: ToolId[] = []
+  const idle =
+    typeof requestIdleCallback === 'function'
+      ? (fn: () => void) => requestIdleCallback(fn, { timeout: 1500 })
+      : (fn: () => void) => setTimeout(fn, 50)
+  const next = (): void => {
+    const id = queue.shift()
+    if (stopped || !id) return
+    void loaders.get(id)!()
+      .catch(() => {})
+      .finally(() => idle(next))
+  }
+  // Espera o estado salvo (qual ferramenta estava aberta) antes de decidir a ordem.
+  void storesReady().then(() => {
+    queue = [...new Set<ToolId>([...first(), ...loaders.keys()])].filter((id) => loaders.has(id))
+    next()
+  })
+  return () => {
+    stopped = true
+  }
+}
 
 const SETTINGS_PANELS: settings.SettingsPanelDef[] = [
   {

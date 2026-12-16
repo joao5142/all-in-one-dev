@@ -1,6 +1,8 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './app/App'
+import { useNav } from './app/nav-store'
+import { prepareStartupView } from './app/views'
 import { ReportPrintPage } from '@/features/hours'
 import { startToolHues } from './app/tool-hues'
 import { applyCachedTheme } from '@/platform/appearance/appearance-store'
@@ -16,6 +18,9 @@ if (isReport) {
   document.documentElement.dataset.theme = 'papel'
 } else applyCachedTheme()
 startToolHues()
+
+// A ferramenta que vai reabrir já chega carregada, sem passar pela tela "Abrindo…".
+if (!isReport) await prepareStartupView(() => useNav.getState().tool)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>{isReport ? <ReportPrintPage /> : <App />}</StrictMode>,

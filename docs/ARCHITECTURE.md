@@ -56,9 +56,16 @@ src/
 - `app/tool-hues.ts` transforma as cores dos manifestos nas variáveis `--hue-<id>` e troca de tom quando o tema muda. Não há cor de ferramenta escrita no CSS.
 - `app/tools.test.ts` confere que toda pasta de `features/` tem `manifest.ts` e `index.ts`, está no registro, não repete id nem atalho e tem cores válidas.
 
-### Telas carregadas sob demanda: `view.ts`
+### Telas em arquivos separados: `view.ts`
 
 Cada ferramenta tem um `view.ts` que só reexporta a tela (`export { XTool as default }`). `app/views.tsx` carrega esse arquivo com `React.lazy` na primeira vez que a ferramenta é aberta: o app abre só com o Início (o arquivo inicial caiu de 3,6 MB para cerca de 630 KB). Antes de mostrar a tela, `storesReady()` (`lib/persist-storage.ts`) espera o estado salvo dela ser lido do disco, para a tela não começar vazia. Só `app/` importa `@/features/*/view`.
+
+Para não aparecer "Abrindo…":
+
+- `main.tsx` espera a tela da ferramenta que vai reabrir (`prepareStartupView`, no máximo 1,5 s) antes de desenhar a janela, que já surge pronta.
+- Depois de aberto, `preloadViews` carrega as outras telas em segundo plano, uma por vez, quando a janela está ociosa.
+- Tela já carregada é montada direto, sem `Suspense`: o React segura o fallback por pelo menos 300 ms sempre que uma tela suspende, mesmo que ela fique pronta antes. Isso fazia toda primeira abertura levar cerca de 350 ms; agora leva de 15 a 60 ms.
+- Se alguma tela ainda não chegou, o fallback fica em branco e só mostra "Abrindo…" depois de 400 ms.
 
 ### Dentro de uma ferramenta
 
