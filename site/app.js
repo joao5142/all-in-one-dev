@@ -1,4 +1,5 @@
-// All in One Dev · página do projeto: troca de telas, revelações na rolagem e a faixa de nomes.
+// All in One Dev · página do projeto.
+// Troca de telas, cursor próprio, prévias, efeitos de rolagem e de entrada.
 // Sem dependências e sem nada vindo de fora. Com "reduzir movimento", tudo fica parado e visível.
 ;(() => {
   'use strict'
@@ -7,35 +8,50 @@
     {
       label: 'Horas',
       hue: '92,200,168',
+      bar: 0,
       caption: 'Horas: o mês de cada projeto e o relatório em PDF com a sua marca',
     },
     {
       label: 'Código',
       hue: '111,168,255',
+      bar: 1,
       caption: 'Código: formata, valida e compara JSON, SQL, JS, HTML, XML, YAML e Markdown',
     },
     {
       label: 'Assistente',
       hue: '169,147,255',
+      bar: 2,
       caption: 'Assistente: uma IA que organiza seus arquivos, só dentro da biblioteca',
     },
     {
       label: 'Diagramas',
       hue: '236,140,196',
+      bar: 3,
       caption: 'Diagramas: o banco desenhado a partir do SQL ou DBML, e diagramas Mermaid',
     },
     {
       label: 'Notas',
       hue: '240,180,92',
+      bar: 4,
       caption: 'Notas: Markdown, texto ou código, com pastas, tags e busca',
     },
+    {
+      label: 'SQL',
+      hue: '124,196,240',
+      bar: 1,
+      caption: 'SQL: MySQL, PostgreSQL e SQLite, abertos em só leitura até você destravar',
+    },
   ]
+  const ROTATION = [0, 1, 2, 3, 4] // a troca automática passa pelas cinco dos botões
   const EVERY_MS = 4500
 
   const $ = (sel, root = document) => root.querySelector(sel)
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel))
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+  const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)')
   const reduced = () => motion.matches
+  const lerp = (a, b, t) => a + (b - a) * t
+  const root = document.documentElement
 
   // Cores das linhas da lista (vindas do atributo, sem estilo inline no HTML).
   for (const row of $$('[data-c]')) row.style.setProperty('--c', row.dataset.c)
@@ -43,15 +59,17 @@
   /* ---------- Janela do app ---------- */
   const shots = $$('.shot')
   const picks = $$('.pick')
-  const bars = $$('.bar')
+  const bars = $$('.hero .bar')
+  const hots = $$('.hot')
   const bandWords = $$('.band [data-t]')
   const sweep = $('.sweep')
   const label = $('#win-label')
   const caption = $('#caption')
-  const root = document.documentElement
   let active = 0
   let timer = null
   let paused = false
+
+  for (const h of hots) h.style.setProperty('--hc', TOOLS[Number(h.dataset.tool)].hue)
 
   function restart(el, cls) {
     el.classList.remove(cls)
@@ -75,11 +93,17 @@
       restart(sweep, 'run')
     }
     picks.forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)))
-    bars.forEach((b, k) => b.classList.toggle('on', k === i))
+    bars.forEach((b, k) => b.classList.toggle('on', k === tool.bar))
+    hots.forEach((h) => h.classList.toggle('on', Number(h.dataset.tool) === i))
     bandWords.forEach((w) => w.classList.toggle('on', Number(w.dataset.t) === i))
     label.textContent = tool.label
     caption.textContent = tool.caption
     progress()
+  }
+
+  function next() {
+    const at = ROTATION.indexOf(active)
+    show(ROTATION[(at + 1) % ROTATION.length], true)
   }
 
   function progress() {
@@ -92,8 +116,7 @@
 
   function play() {
     stop()
-    if (paused || reduced()) return progress()
-    timer = setInterval(() => show((active + 1) % TOOLS.length, true), EVERY_MS)
+    if (!paused && !reduced()) timer = setInterval(next, EVERY_MS)
     progress()
   }
 
@@ -102,49 +125,203 @@
     timer = null
   }
 
-  picks.forEach((b) =>
-    b.addEventListener('click', () => {
-      paused = true
-      stop()
-      show(Number(b.dataset.i), true)
-    }),
-  )
+  function choose(i) {
+    paused = true
+    stop()
+    show(i, true)
+  }
+
+  picks.forEach((b) => b.addEventListener('click', () => choose(Number(b.dataset.i))))
+  // Passar o mouse numa palavra do título mostra aquela ferramenta.
+  hots.forEach((h) => {
+    h.addEventListener('mouseenter', () => choose(Number(h.dataset.tool)))
+    h.addEventListener('click', () => choose(Number(h.dataset.tool)))
+  })
+  // Clicar na janela passa para a próxima.
+  $('.screen').addEventListener('click', () => {
+    paused = true
+    stop()
+    next()
+  })
 
   // Pausa enquanto a aba está escondida (não gasta bateria nem "pula" telas).
   document.addEventListener('visibilitychange', () => (document.hidden ? stop() : play()))
 
-  /* ---------- Inclinação da janela com o mouse ---------- */
-  const tiltArea = $('.hero-shot')
+  /* ---------- Texto que se monta letra por letra ---------- */
+  function scramble(el, duration = 900) {
+    if (reduced()) return
+    const final = el.textContent
+    const glyphs = '01/\\_-:.<>{}'
+    const t0 = performance.now()
+    const step = (now) => {
+      const p = Math.min(1, (now - t0) / duration)
+      const fixed = Math.floor(final.length * p)
+      let out = final.slice(0, fixed)
+      for (let k = fixed; k < final.length; k++)
+        out += final[k] === ' ' ? ' ' : glyphs[(Math.random() * glyphs.length) | 0]
+      el.textContent = out
+      if (p < 1) requestAnimationFrame(step)
+      else el.textContent = final
+    }
+    requestAnimationFrame(step)
+  }
+  for (const el of $$('[data-scramble]')) setTimeout(() => scramble(el), 250)
+  // As notas dos downloads também se montam ao passar o mouse.
+  for (const row of $$('.dl')) {
+    const key = $('.key', row)
+    row.addEventListener('mouseenter', () => scramble(key, 450))
+  }
+
+  /* ---------- Cursor próprio, prévias e botões magnéticos ---------- */
+  const cursor = $('.cursor')
+  const dot = $('.cursor-dot')
+  const ring = $('.cursor-ring')
+  const cursorLabel = $('.cursor-label')
+  const peek = $('.peek')
+  const peekImg = $('img', peek)
+  const mouse = { x: -100, y: -100 }
+  const ringPos = { x: -100, y: -100 }
+  const peekPos = { x: -100, y: -100, rot: 0 }
+  let cursorOn = false
+  let peekOn = false
+
+  function useCursor() {
+    cursorOn = finePointer.matches && !reduced()
+    document.body.classList.toggle('has-cursor', cursorOn)
+  }
+  useCursor()
+  finePointer.addEventListener?.('change', useCursor)
+
+  window.addEventListener(
+    'mousemove',
+    (e) => {
+      mouse.x = e.clientX
+      mouse.y = e.clientY
+      cursor.classList.remove('is-hidden')
+    },
+    { passive: true },
+  )
+  document.addEventListener('mouseleave', () => cursor.classList.add('is-hidden'))
+  window.addEventListener('mousedown', () => cursor.classList.add('is-down'))
+  window.addEventListener('mouseup', () => cursor.classList.remove('is-down'))
+
+  // O cursor muda conforme o que está embaixo dele.
+  document.addEventListener('mouseover', (e) => {
+    const t = e.target instanceof Element ? e.target : null
+    const labeled = t?.closest('[data-cursor]')
+    const row = t?.closest('.row[data-c]')
+    const link = t?.closest('a, button, .hot')
+    cursor.classList.remove('is-label', 'is-hue', 'is-link')
+    if (labeled && !t.closest('a, button')) {
+      cursorLabel.textContent = labeled.dataset.cursor
+      cursor.classList.add('is-label')
+    } else if (labeled && t.closest('.outro-link')) {
+      cursorLabel.textContent = labeled.dataset.cursor
+      cursor.classList.add('is-label')
+    } else if (row) {
+      cursor.style.setProperty('--cc', row.dataset.c)
+      cursor.classList.add('is-hue')
+    } else if (link) cursor.classList.add('is-link')
+  })
+
+  // Na lista, a tela da ferramenta acompanha o cursor.
+  for (const row of $$('.row[data-shot]')) {
+    row.addEventListener('mouseenter', () => {
+      if (!finePointer.matches) return
+      if (peekImg.getAttribute('src') !== row.dataset.shot) peekImg.src = row.dataset.shot
+      peekOn = true
+      peek.classList.add('on')
+    })
+    row.addEventListener('mouseleave', () => {
+      peekOn = false
+      peek.classList.remove('on')
+    })
+  }
+
+  // Botões que "puxam" o cursor de leve.
+  for (const el of $$('[data-magnetic]')) {
+    el.addEventListener('mousemove', (e) => {
+      if (reduced() || !finePointer.matches) return
+      const r = el.getBoundingClientRect()
+      const dx = e.clientX - (r.left + r.width / 2)
+      const dy = e.clientY - (r.top + r.height / 2)
+      el.style.transform = `translate(${(dx * 0.14).toFixed(1)}px, ${(dy * 0.24).toFixed(1)}px)`
+    })
+    el.addEventListener('mouseleave', () => (el.style.transform = ''))
+  }
+
+  /* ---------- Inclinação e paralaxe da janela ---------- */
+  const heroShot = $('.hero-shot')
   const tilt = $('.tilt')
-  const fine = window.matchMedia('(hover: hover) and (pointer: fine)')
-  tiltArea.addEventListener('mousemove', (e) => {
-    if (reduced() || !fine.matches) return
-    const r = tiltArea.getBoundingClientRect()
+  heroShot.addEventListener('mousemove', (e) => {
+    if (reduced() || !finePointer.matches) return
+    const r = heroShot.getBoundingClientRect()
     const x = (e.clientX - r.left) / r.width - 0.5
     const y = (e.clientY - r.top) / r.height - 0.5
-    tilt.style.transform = `perspective(1800px) rotateY(${(x * 5).toFixed(2)}deg) rotateX(${(-y * 4).toFixed(2)}deg)`
+    tilt.style.transform = `perspective(1800px) rotateY(${(x * 6).toFixed(2)}deg) rotateX(${(-y * 5).toFixed(2)}deg)`
   })
-  tiltArea.addEventListener('mouseleave', () => (tilt.style.transform = ''))
+  heroShot.addEventListener('mouseleave', () => (tilt.style.transform = ''))
 
-  /* ---------- Faixa de nomes que anda com a rolagem ---------- */
+  /* ---------- Rolagem: barra de leitura, menu, faixa de nomes e paralaxe ---------- */
   const band = $('#band')
-  let raf = 0
-  function moveBand() {
-    raf = 0
-    if (reduced()) return void (band.style.transform = '')
+  const nav = $('#nav')
+  const scrollbarFill = $('#scrollbar')
+  let lastY = window.scrollY
+  // O menu entra com uma animação; depois dela, quem move o menu é a rolagem.
+  nav.addEventListener('animationend', () => nav.classList.remove('rise'), { once: true })
+
+  function onScrollFrame() {
+    const y = window.scrollY
+    const max = document.documentElement.scrollHeight - window.innerHeight
+    scrollbarFill.style.transform = `scaleX(${max > 0 ? (y / max).toFixed(4) : 0})`
+    nav.classList.toggle('is-scrolled', y > 8)
+    nav.classList.toggle('is-away', !reduced() && y > 240 && y > lastY)
+    lastY = y
+    if (reduced()) {
+      band.style.transform = ''
+      heroShot.style.transform = ''
+      return
+    }
     const r = band.getBoundingClientRect()
     const vh = window.innerHeight
     const p = Math.min(1, Math.max(0, (vh - r.top) / (vh + r.height)))
     const span = Math.max(0, band.scrollWidth - band.parentElement.clientWidth + 96)
     band.style.transform = `translate3d(${(-p * span).toFixed(1)}px,0,0)`
+    heroShot.style.transform = `translate3d(0,${Math.min(y, vh) * 0.12}px,0)`
   }
-  const onScroll = () => {
-    if (!raf) raf = requestAnimationFrame(moveBand)
-  }
-  window.addEventListener('scroll', onScroll, { passive: true })
-  window.addEventListener('resize', onScroll, { passive: true })
 
-  /* ---------- Revelar ao rolar e contar até 14 ---------- */
+  /* ---------- Um laço só para tudo o que segue o mouse ---------- */
+  let lastScroll = -1
+  function frame() {
+    if (window.scrollY !== lastScroll) {
+      lastScroll = window.scrollY
+      onScrollFrame()
+    }
+    if (cursorOn) {
+      ringPos.x = lerp(ringPos.x, mouse.x, 0.2)
+      ringPos.y = lerp(ringPos.y, mouse.y, 0.2)
+      dot.style.transform = `translate3d(${mouse.x}px,${mouse.y}px,0)`
+      ring.style.transform = `translate3d(${ringPos.x.toFixed(1)}px,${ringPos.y.toFixed(1)}px,0)`
+    }
+    if (peekOn || peek.classList.contains('on')) {
+      const fast = reduced()
+      const nx = fast ? mouse.x : lerp(peekPos.x, mouse.x, 0.14)
+      const ny = fast ? mouse.y : lerp(peekPos.y, mouse.y, 0.14)
+      // Inclina na direção do movimento, como uma foto sendo arrastada.
+      const rot = fast ? 0 : lerp(peekPos.rot, Math.max(-8, Math.min(8, (mouse.x - peekPos.x) * 0.12)), 0.2)
+      peekPos.x = nx
+      peekPos.y = ny
+      peekPos.rot = rot
+      peek.style.transform = `translate3d(${nx.toFixed(1)}px,${ny.toFixed(1)}px,0) rotate(${rot.toFixed(2)}deg)`
+    } else {
+      peekPos.x = mouse.x
+      peekPos.y = mouse.y
+    }
+    requestAnimationFrame(frame)
+  }
+  window.addEventListener('resize', () => (lastScroll = -1), { passive: true })
+
+  /* ---------- Revelar ao rolar, contar até 14 e a marca do final ---------- */
   const count = $('#count')
   function countUp() {
     if (reduced()) return
@@ -157,19 +334,47 @@
     requestAnimationFrame(step)
   }
 
+  // Quebra "All in One Dev" em letras, cada uma subindo de trás de uma máscara.
+  const outro = $('.outro')
+  const word = $('[data-split]')
+  const text = word.textContent
+  word.textContent = ''
+  word.setAttribute('aria-label', text)
+  ;[...text].forEach((c, k) => {
+    const clip = document.createElement('span')
+    clip.className = 'clip'
+    clip.setAttribute('aria-hidden', 'true')
+    const ch = document.createElement('span')
+    ch.className = 'ch'
+    ch.textContent = c === ' ' ? '\u00a0' : c
+    ch.style.transitionDelay = `${k * 35}ms`
+    clip.append(ch)
+    word.append(clip)
+  })
+
   let io = null
   function reveal() {
     if (io) io.disconnect()
     const els = $$('[data-reveal]')
-    if (reduced() || !('IntersectionObserver' in window))
-      return els.forEach((el) => el.classList.remove('pre'))
+    if (reduced() || !('IntersectionObserver' in window)) {
+      els.forEach((el) => el.classList.remove('pre'))
+      outro.classList.remove('pre-split')
+      outro.classList.add('in')
+      return
+    }
     io = new IntersectionObserver(
       (entries) => {
         for (const en of entries) {
           if (!en.isIntersecting) continue
-          en.target.classList.remove('pre')
-          io.unobserve(en.target)
-          if (en.target.contains(count)) countUp()
+          const el = en.target
+          io.unobserve(el)
+          if (el === outro) {
+            outro.classList.remove('pre-split')
+            outro.classList.add('in')
+            continue
+          }
+          el.classList.remove('pre')
+          if (el.contains(count)) countUp()
         }
       },
       { rootMargin: '0px 0px -12% 0px' },
@@ -187,16 +392,21 @@
       el.classList.add('pre')
       io.observe(el)
     }
+    if (outro.getBoundingClientRect().top > vh * 0.92) {
+      outro.classList.add('pre-split')
+      io.observe(outro)
+    } else outro.classList.add('in')
   }
 
   motion.addEventListener?.('change', () => {
+    useCursor()
     reveal()
-    moveBand()
+    lastScroll = -1
     play()
   })
 
   show(0, false)
   reveal()
-  moveBand()
   play()
+  requestAnimationFrame(frame)
 })()

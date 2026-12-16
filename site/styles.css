@@ -581,6 +581,341 @@ h2 {
   color: var(--faint);
 }
 
+/* Cursor próprio (só com mouse; some com "reduzir movimento") */
+.has-cursor,
+.has-cursor a,
+.has-cursor button,
+.has-cursor .hot {
+  cursor: none;
+}
+.cursor {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 60;
+  pointer-events: none;
+  display: none;
+}
+.has-cursor .cursor {
+  display: block;
+}
+.cursor-dot,
+.cursor-ring {
+  position: fixed;
+  left: 0;
+  top: 0;
+  border-radius: 50%;
+  will-change: transform;
+}
+.cursor-dot {
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  background: var(--ink);
+  transition:
+    opacity 200ms ease,
+    background-color 300ms ease;
+}
+.cursor-ring {
+  width: 36px;
+  height: 36px;
+  margin: -18px 0 0 -18px;
+  border: 1px solid rgba(231, 233, 238, 0.35);
+  display: grid;
+  place-items: center;
+  transition:
+    width 350ms var(--out),
+    height 350ms var(--out),
+    margin 350ms var(--out),
+    background-color 300ms ease,
+    border-color 300ms ease,
+    opacity 200ms ease;
+}
+.cursor-label {
+  font:
+    500 12px Inter,
+    sans-serif;
+  color: var(--bg);
+  opacity: 0;
+  transition: opacity 200ms ease;
+  white-space: nowrap;
+}
+.cursor.is-link .cursor-ring {
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border-color: rgba(231, 233, 238, 0.6);
+}
+.cursor.is-link .cursor-dot {
+  opacity: 0;
+}
+.cursor.is-label .cursor-ring {
+  width: 88px;
+  height: 88px;
+  margin: -44px 0 0 -44px;
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.cursor.is-label .cursor-label {
+  opacity: 1;
+}
+.cursor.is-label .cursor-dot {
+  opacity: 0;
+}
+.cursor.is-hue .cursor-ring {
+  border-color: rgb(var(--cc));
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+}
+.cursor.is-hue .cursor-dot {
+  background: rgb(var(--cc));
+}
+.cursor.is-down .cursor-ring {
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+}
+.cursor.is-hidden .cursor-dot,
+.cursor.is-hidden .cursor-ring {
+  opacity: 0;
+}
+
+/* Prévia da tela que segue o cursor na lista */
+.peek {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 50;
+  width: 360px;
+  aspect-ratio: 16 / 10;
+  margin: -112px 0 0 24px;
+  pointer-events: none;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(231, 233, 238, 0.14);
+  box-shadow: 0 32px 64px -24px rgba(0, 0, 0, 0.8);
+  opacity: 0;
+  transition: opacity 250ms ease;
+  will-change: transform;
+}
+.peek img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: left top;
+  display: block;
+}
+.peek.on {
+  opacity: 1;
+}
+
+/* Palavras do título que trocam a tela */
+.hot {
+  position: relative;
+  cursor: pointer;
+  transition: color 300ms ease;
+}
+.hot::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0.04em;
+  height: 3px;
+  border-radius: 2px;
+  background: rgb(var(--hc, var(--hue)));
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 500ms var(--out);
+}
+.hot:hover::after,
+.hot.on::after {
+  transform: scaleX(1);
+}
+.hot.on {
+  color: rgb(var(--hc));
+}
+
+/* Barra de leitura e navegação que some ao descer */
+.scrollbar {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 2px;
+  z-index: 40;
+  pointer-events: none;
+}
+.scrollbar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.page {
+  overflow: clip;
+}
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: var(--bg);
+  border-bottom: 1px solid transparent;
+  transition:
+    transform 500ms var(--out),
+    border-color 300ms ease;
+}
+.nav.is-scrolled {
+  border-bottom-color: var(--line);
+}
+.nav.is-away {
+  transform: translateY(-100%);
+}
+[data-magnetic] {
+  transition:
+    background-color 200ms ease,
+    transform 500ms var(--out);
+}
+
+/* Encerramento: a marca grande, letra por letra */
+.outro {
+  border-top: 1px solid var(--line);
+  overflow: hidden;
+}
+.outro-link {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 96px 48px 72px;
+  display: flex;
+  align-items: flex-end;
+  gap: 32px;
+  color: var(--ink);
+}
+.outro-mark {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  height: 160px;
+  flex: none;
+}
+.outro-mark .bar {
+  width: 26px;
+  border-radius: 13px;
+  transform: scaleY(0.35);
+  transition:
+    transform 900ms var(--out),
+    background-color 500ms ease;
+}
+.outro-mark .b1 {
+  height: 86px;
+}
+.outro-mark .b2 {
+  height: 124px;
+}
+.outro-mark .b3 {
+  height: 160px;
+}
+.outro-mark .b4 {
+  height: 112px;
+}
+.outro-mark .b5 {
+  height: 74px;
+}
+.outro.in .outro-mark .bar {
+  transform: none;
+}
+.outro.in .outro-mark .b1 {
+  background: rgb(54, 211, 153);
+}
+.outro.in .outro-mark .b2 {
+  background: rgb(96, 165, 250);
+  transition-delay: 60ms;
+}
+.outro.in .outro-mark .b3 {
+  background: rgb(132, 143, 248);
+  transition-delay: 120ms;
+}
+.outro.in .outro-mark .b4 {
+  background: rgb(244, 114, 182);
+  transition-delay: 180ms;
+}
+.outro.in .outro-mark .b5 {
+  background: rgb(251, 191, 36);
+  transition-delay: 240ms;
+}
+.outro-word {
+  font-size: clamp(56px, 11vw, 176px);
+  line-height: 0.85;
+  font-weight: 500;
+  letter-spacing: -0.05em;
+  white-space: nowrap;
+}
+.outro-word .clip {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  padding-bottom: 0.06em;
+}
+.outro-word .ch {
+  display: inline-block;
+  transition:
+    transform 900ms var(--out),
+    color 400ms ease;
+}
+.outro.pre-split .ch {
+  transform: translateY(105%);
+}
+.outro-link:hover .ch {
+  color: #fff;
+}
+@media (max-width: 640px) {
+  .outro-link {
+    padding: 72px 20px 48px;
+    gap: 16px;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .outro-mark {
+    height: 80px;
+    gap: 6px;
+  }
+  .outro-mark .bar {
+    width: 13px;
+  }
+  .outro-mark .b1 {
+    height: 43px;
+  }
+  .outro-mark .b2 {
+    height: 62px;
+  }
+  .outro-mark .b3 {
+    height: 80px;
+  }
+  .outro-mark .b4 {
+    height: 56px;
+  }
+  .outro-mark .b5 {
+    height: 37px;
+  }
+  .peek {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav,
+  .hot::after,
+  .outro-word .ch,
+  .outro-mark .bar,
+  [data-magnetic],
+  .peek,
+  .cursor-ring,
+  .cursor-dot {
+    transition: none;
+  }
+  .outro.pre-split .ch {
+    transform: none;
+  }
+}
+
 /* Entradas */
 .rise {
   animation: rise 900ms var(--out) both;
