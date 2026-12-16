@@ -155,39 +155,12 @@
   })
   document.addEventListener('visibilitychange', () => (document.hidden ? stop() : play()))
 
-  /* ================= Cursor (dois modelos) ================= */
+  /* ================= Cursor ================= */
   const cursor = $('.cursor')
   const tag = $('.cursor-tag')
   const tagText = $('span', tag)
   const ring = $('.cursor-ring')
-  const dot = $('.cursor-dot')
-  const toggle = $('.cursor-toggle')
-  const MODELS = { anel: 'anel', lente: 'lente' }
-  let model = 'anel'
-  try {
-    model = MODELS[localStorage.getItem('aio-cursor')] ?? 'anel'
-  } catch {
-    /* sem armazenamento: fica o padrão */
-  }
-
   let cursorOn = false
-  const setModel = (m) => {
-    model = m
-    cursor.dataset.model = m
-    toggle.title = `Cursor: ${m}`
-    toggle.setAttribute('aria-label', `Trocar o modelo do cursor (agora: ${m})`)
-  }
-  setModel(model)
-  toggle.addEventListener('click', () => {
-    setModel(model === 'anel' ? 'lente' : 'anel')
-    try {
-      localStorage.setItem('aio-cursor', model)
-    } catch {
-      /* ignora */
-    }
-    if (cursorOn && !reduced())
-      gsap.fromTo(ring, { scale: 0.4 }, { scale: 1, duration: 0.6, ease: 'elastic.out(1, 0.5)' })
-  })
 
   function useCursor() {
     cursorOn = fineQuery.matches
@@ -196,8 +169,8 @@
   useCursor()
   fineQuery.addEventListener?.('change', useCursor)
 
-  // Movimento com atraso (anel e rótulo) e direto (ponto). Sem atraso com reduzir movimento.
-  const lag = () => (reduced() ? 0.001 : 0.45)
+  // O círculo e o rótulo seguem o mouse com um leve atraso (nenhum com reduzir movimento).
+  const lag = () => (reduced() ? 0.001 : 0.3)
   const ringX = gsap.quickTo(ring, 'x', { duration: lag(), ease: 'power3' })
   const ringY = gsap.quickTo(ring, 'y', { duration: lag(), ease: 'power3' })
   const tagX = gsap.quickTo(tagText, 'x', { duration: lag(), ease: 'power3' })
@@ -209,7 +182,6 @@
     'pointermove',
     (e) => {
       if (e.pointerType !== 'mouse') return
-      gsap.set(dot, { x: e.clientX, y: e.clientY })
       ringX(e.clientX)
       ringY(e.clientY)
       tagX(e.clientX)
@@ -297,7 +269,7 @@
       })
     })
   }
-  gsap.set(peek, { autoAlpha: 0, scale: 0.85 })
+  gsap.set(peek, { scale: 0.85 })
 
   /* ================= Botões magnéticos e inclinação da janela ================= */
   for (const el of $$('[data-magnetic]')) {
