@@ -2,9 +2,9 @@
 # vulnerabilidades nas dependências, build e os testes que abrem o app.
 name: CI
 
+# Sem "push" na main: ela é protegida e só recebe PRs, que já rodam tudo isto contra a
+# main atual (o ruleset exige a branch em dia antes do merge).
 on:
-  push:
-    branches: [main]
   pull_request:
   schedule:
     # Toda segunda às 9h (Brasília): pega falhas novas nas dependências mesmo sem mudança no código.
