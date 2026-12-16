@@ -168,11 +168,11 @@ Detalhes em [docs/SQL.md](docs/SQL.md).
 
 Para **rodar a partir do código**:
 
-| O quê                         | Versão                                                     | Para quê                                                                 |
-| ----------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------ |
-| [Node.js](https://nodejs.org) | **22.13 ou mais nova**; recomendado **24** (veja `.nvmrc`) | Obrigatório. Com o Node 24, os testes do SQLite também rodam fora do app |
-| npm                           | o que vem com o Node                                       | Obrigatório                                                              |
-| [Git](https://git-scm.com)    | qualquer recente                                           | Clonar o projeto e usar a tela de Projetos                               |
+| O quê                         | Versão                                                                     | Para quê                                                                  |
+| ----------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| [Node.js](https://nodejs.org) | **22.13 ou mais nova**; recomendado **24** (veja `.nvmrc`)                 | Obrigatório. Com o Node 24, os testes do SQLite também rodam fora do app  |
+| npm                           | **11.10 ou mais novo** (`npm -v`; para atualizar: `npm install -g npm@11`) | Obrigatório. As versões anteriores ignoram a espera de 7 dias do `.npmrc` |
+| [Git](https://git-scm.com)    | qualquer recente                                                           | Clonar o projeto e usar a tela de Projetos                                |
 
 Não há módulo nativo para compilar: você não precisa de Python, Visual Studio Build Tools nem Xcode.
 
@@ -188,12 +188,14 @@ O projeto é aberto (licença MIT): faça um **fork** no GitHub (botão "Fork" n
 
 Antes de abrir o pull request, rode `npm run check` (tipos, lint e testes). Para mudanças de tela, rode também os testes de ponta a ponta (`npm run e2e`, veja [e2e/README.md](e2e/README.md)). Nunca inclua o seu `.env`: ele já fica fora do git.
 
+As dependências ficam com a versão exata no `package.json` (sem `^` nem `~`), e o `.npmrc` só deixa instalar versões publicadas há pelo menos 7 dias. Ao adicionar um pacote com `npm install <pacote>`, ele já entra assim. Se o npm recusar uma versão recém-lançada (`ETARGET`), espere a semana passar em vez de desligar a regra.
+
 ## Rodar no seu computador
 
 ```bash
 git clone https://github.com/joao5142/all-in-one-dev.git
 cd all-in-one-dev
-npm install
+npm ci                    # instala exatamente as versões do package-lock.json
 cp .env.example .env      # no Windows (PowerShell): Copy-Item .env.example .env
 npm run dev               # abre o app com recarga automática
 ```

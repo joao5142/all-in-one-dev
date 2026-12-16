@@ -49,5 +49,8 @@ O que cada garantia usa e o teste que a confere estão em [docs/SEGURANCA.md](do
 ## Do nosso lado
 
 - `npm audit` e todos os testes rodam em cada mudança (veja `.github/workflows/ci.yml`).
-- O Dependabot abre pedidos de atualização das dependências e das ações do GitHub toda semana.
+- As dependências ficam com a versão exata no `package.json` e no `package-lock.json`, e o CI instala com `npm ci`, que não troca nenhuma versão.
+- O `.npmrc` só aceita versões publicadas há pelo menos 7 dias (`min-release-age`). É o tempo em que pacotes sequestrados costumam ser descobertos e retirados.
+- Nenhuma dependência roda script na instalação: o campo `allowScripts` do `package.json` bloqueia os três pacotes que têm um (`esbuild`, `electron-winstaller` e `core-js`), e o app compila e passa nos testes sem eles. Vale no npm 11.18 ou mais novo.
+- O Dependabot abre pedidos de atualização das dependências e das ações do GitHub toda semana, também só com versões de mais de 7 dias. As de segurança chegam assim que saem.
 - O Electron recebe correções de segurança com frequência; manter a versão em dia faz parte de cada versão do app.
