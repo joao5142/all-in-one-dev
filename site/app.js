@@ -1,8 +1,24 @@
 // All in One Dev · página do projeto.
-// Troca de telas, cursor próprio, prévias, efeitos de rolagem e de entrada.
-// Sem dependências e sem nada vindo de fora. Com "reduzir movimento", tudo fica parado e visível.
+// Animações com GSAP (ScrollTrigger, SplitText e ScrambleText), copiado para vendor/ na publicação.
+// Com "reduzir movimento", nada se desloca: os textos só aparecem esmaecendo.
 ;(() => {
   'use strict'
+
+  const $ = (sel, root = document) => root.querySelector(sel)
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel))
+  const root = document.documentElement
+  const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+  const fineQuery = window.matchMedia('(hover: hover) and (pointer: fine)')
+  const reduced = () => motionQuery.matches
+  const { gsap, ScrollTrigger, SplitText, ScrambleTextPlugin } = window
+
+  if (!gsap) {
+    // Sem as animações (falha ao baixar): mostra tudo como está.
+    root.classList.remove('js')
+    return
+  }
+  gsap.registerPlugin(ScrollTrigger, SplitText, ScrambleTextPlugin)
+  window.__aioAnimReady = true
 
   const TOOLS = [
     {
@@ -48,21 +64,12 @@
       caption: 'SQL: MySQL, PostgreSQL e SQLite, abertos em só leitura até você destravar',
     },
   ]
-  const ROTATION = [0, 1, 2, 3, 4] // a troca automática passa pelas cinco dos botões
+  const ROTATION = [0, 1, 2, 3, 4]
   const EVERY_MS = 4500
 
-  const $ = (sel, root = document) => root.querySelector(sel)
-  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel))
-  const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
-  const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)')
-  const reduced = () => motion.matches
-  const lerp = (a, b, t) => a + (b - a) * t
-  const root = document.documentElement
-
-  // Cores das linhas da lista (vindas do atributo, sem estilo inline no HTML).
   for (const row of $$('[data-c]')) row.style.setProperty('--c', row.dataset.c)
 
-  /* ---------- Janela do app ---------- */
+  /* ================= Janela do app ================= */
   const shots = $$('.shot')
   const picks = $$('.pick')
   const bars = $$('.hero .bar')
@@ -80,7 +87,7 @@
 
   function restart(el, cls) {
     el.classList.remove(cls)
-    void el.offsetWidth // reinicia a animação
+    void el.offsetWidth
     el.classList.add(cls)
   }
 
@@ -103,16 +110,16 @@
     bars.forEach((b, k) => b.classList.toggle('on', k === tool.bar))
     hots.forEach((h) => h.classList.toggle('on', Number(h.dataset.tool) === i))
     bandWords.forEach((w) => w.classList.toggle('on', Number(w.dataset.t) === i))
-    label.textContent = tool.label
     winIcon.setAttribute('href', `#i-${tool.icon}`)
+    if (animate && !reduced()) {
+      gsap.to(label, { duration: 0.6, scrambleText: { text: tool.label, chars: 'lowerCase', speed: 0.8 } })
+      gsap.fromTo(caption, { autoAlpha: 0, y: 6 }, { autoAlpha: 1, y: 0, duration: 0.5, ease: 'power2.out' })
+    } else label.textContent = tool.label
     caption.textContent = tool.caption
     progress()
   }
 
-  function next() {
-    const at = ROTATION.indexOf(active)
-    show(ROTATION[(at + 1) % ROTATION.length], true)
-  }
+  const next = () => show(ROTATION[(ROTATION.indexOf(active) + 1) % ROTATION.length], true)
 
   function progress() {
     picks.forEach((b, k) => {
@@ -121,18 +128,15 @@
       if (k === active && timer) restart(bar, 'run')
     })
   }
-
   function play() {
     stop()
     if (!paused && !reduced()) timer = setInterval(next, EVERY_MS)
     progress()
   }
-
   function stop() {
     if (timer) clearInterval(timer)
     timer = null
   }
-
   function choose(i) {
     paused = true
     stop()
@@ -140,283 +144,405 @@
   }
 
   picks.forEach((b) => b.addEventListener('click', () => choose(Number(b.dataset.i))))
-  // Passar o mouse numa palavra do título mostra aquela ferramenta.
   hots.forEach((h) => {
     h.addEventListener('mouseenter', () => choose(Number(h.dataset.tool)))
     h.addEventListener('click', () => choose(Number(h.dataset.tool)))
   })
-  // Clicar na janela passa para a próxima.
   $('.screen').addEventListener('click', () => {
     paused = true
     stop()
     next()
   })
-
-  // Pausa enquanto a aba está escondida (não gasta bateria nem "pula" telas).
   document.addEventListener('visibilitychange', () => (document.hidden ? stop() : play()))
 
-  /* ---------- Texto que se monta letra por letra ---------- */
-  function scramble(el, duration = 900) {
-    if (reduced()) return
-    const final = el.textContent
-    const glyphs = '01/\\_-:.<>{}'
-    const t0 = performance.now()
-    const step = (now) => {
-      const p = Math.min(1, (now - t0) / duration)
-      const fixed = Math.floor(final.length * p)
-      let out = final.slice(0, fixed)
-      for (let k = fixed; k < final.length; k++)
-        out += final[k] === ' ' ? ' ' : glyphs[(Math.random() * glyphs.length) | 0]
-      el.textContent = out
-      if (p < 1) requestAnimationFrame(step)
-      else el.textContent = final
-    }
-    requestAnimationFrame(step)
-  }
-  for (const el of $$('[data-scramble]')) setTimeout(() => scramble(el), 250)
-  // As notas dos downloads também se montam ao passar o mouse.
-  for (const row of $$('.dl')) {
-    const key = $('.key', row)
-    row.addEventListener('mouseenter', () => scramble(key, 450))
+  /* ================= Cursor (dois modelos) ================= */
+  const cursor = $('.cursor')
+  const tag = $('.cursor-tag')
+  const tagText = $('span', tag)
+  const ring = $('.cursor-ring')
+  const dot = $('.cursor-dot')
+  const toggle = $('.cursor-toggle')
+  const MODELS = { anel: 'anel', lente: 'lente' }
+  let model = 'anel'
+  try {
+    model = MODELS[localStorage.getItem('aio-cursor')] ?? 'anel'
+  } catch {
+    /* sem armazenamento: fica o padrão */
   }
 
-  /* ---------- Cursor próprio, prévias e botões magnéticos ---------- */
-  const cursor = $('.cursor')
-  const dot = $('.cursor-dot')
-  const ring = $('.cursor-ring')
-  const cursorLabel = $('.cursor-label')
-  const peek = $('.peek')
-  const peekImg = $('img', peek)
-  const mouse = { x: -100, y: -100 }
-  const ringPos = { x: -100, y: -100 }
-  const peekPos = { x: -100, y: -100, rot: 0 }
   let cursorOn = false
-  let peekOn = false
+  const setModel = (m) => {
+    model = m
+    cursor.dataset.model = m
+    toggle.title = `Cursor: ${m}`
+    toggle.setAttribute('aria-label', `Trocar o modelo do cursor (agora: ${m})`)
+  }
+  setModel(model)
+  toggle.addEventListener('click', () => {
+    setModel(model === 'anel' ? 'lente' : 'anel')
+    try {
+      localStorage.setItem('aio-cursor', model)
+    } catch {
+      /* ignora */
+    }
+    if (cursorOn && !reduced())
+      gsap.fromTo(ring, { scale: 0.4 }, { scale: 1, duration: 0.6, ease: 'elastic.out(1, 0.5)' })
+  })
 
   function useCursor() {
-    // O cursor próprio vale também com "reduzir movimento": só deixa de ter o atraso do anel.
-    cursorOn = finePointer.matches
+    cursorOn = fineQuery.matches
     document.body.classList.toggle('has-cursor', cursorOn)
   }
   useCursor()
-  finePointer.addEventListener?.('change', useCursor)
+  fineQuery.addEventListener?.('change', useCursor)
+
+  // Movimento com atraso (anel e rótulo) e direto (ponto). Sem atraso com reduzir movimento.
+  const lag = () => (reduced() ? 0.001 : 0.45)
+  const ringX = gsap.quickTo(ring, 'x', { duration: lag(), ease: 'power3' })
+  const ringY = gsap.quickTo(ring, 'y', { duration: lag(), ease: 'power3' })
+  const tagX = gsap.quickTo(tagText, 'x', { duration: lag(), ease: 'power3' })
+  const tagY = gsap.quickTo(tagText, 'y', { duration: lag(), ease: 'power3' })
+  // O rótulo fica centrado no ponteiro (o GSAP junta isso ao x/y).
+  gsap.set(tagText, { xPercent: -50, yPercent: -50 })
 
   window.addEventListener(
-    'mousemove',
+    'pointermove',
     (e) => {
-      mouse.x = e.clientX
-      mouse.y = e.clientY
+      if (e.pointerType !== 'mouse') return
+      gsap.set(dot, { x: e.clientX, y: e.clientY })
+      ringX(e.clientX)
+      ringY(e.clientY)
+      tagX(e.clientX)
+      tagY(e.clientY)
       cursor.classList.remove('is-hidden')
+      tag.classList.remove('is-hidden')
     },
     { passive: true },
   )
-  document.addEventListener('mouseleave', () => cursor.classList.add('is-hidden'))
-  window.addEventListener('mousedown', () => cursor.classList.add('is-down'))
-  window.addEventListener('mouseup', () => cursor.classList.remove('is-down'))
+  const hide = () => {
+    cursor.classList.add('is-hidden')
+    tag.classList.add('is-hidden')
+  }
+  document.documentElement.addEventListener('mouseleave', hide)
+  // "Apertado" nunca fica preso: solta no mouseup, ao perder o foco ou ao trocar de aba.
+  const release = () => cursor.classList.remove('is-down')
+  window.addEventListener('pointerdown', (e) => e.pointerType === 'mouse' && cursor.classList.add('is-down'))
+  window.addEventListener('pointerup', release)
+  window.addEventListener('pointercancel', release)
+  window.addEventListener('blur', () => {
+    release()
+    hide()
+  })
 
-  // O cursor muda conforme o que está embaixo dele.
   document.addEventListener('mouseover', (e) => {
     const t = e.target instanceof Element ? e.target : null
-    const labeled = t?.closest('[data-cursor]')
-    const row = t?.closest('.row[data-c]')
-    const link = t?.closest('a, button, .hot')
-    cursor.classList.remove('is-label', 'is-hue', 'is-link')
-    if (labeled && !t.closest('a, button')) {
-      cursorLabel.textContent = labeled.dataset.cursor
+    if (!t) return
+    const labeled = t.closest('[data-cursor]')
+    const row = t.closest('.row[data-c]')
+    const link = t.closest('a, button, .hot')
+    const text = t.closest('h1, h2, .outro-word, .count, .band')
+    cursor.classList.remove('is-label', 'is-hue', 'is-link', 'is-text')
+    tag.classList.remove('is-label')
+    // Rótulo só quando não há um link mais próximo dentro da área rotulada.
+    if (labeled && (!link || link === labeled || !labeled.contains(link))) {
+      tagText.textContent = labeled.dataset.cursor
       cursor.classList.add('is-label')
-    } else if (labeled && t.closest('.outro-link')) {
-      cursorLabel.textContent = labeled.dataset.cursor
-      cursor.classList.add('is-label')
-    } else if (row) {
+      tag.classList.add('is-label')
+      return
+    }
+    if (row) {
       cursor.style.setProperty('--cc', row.dataset.c)
       cursor.classList.add('is-hue')
     } else if (link) cursor.classList.add('is-link')
+    else if (text) cursor.classList.add('is-text')
   })
 
-  // Na lista, a tela da ferramenta acompanha o cursor.
+  /* ================= Prévia na lista ================= */
+  const peek = $('.peek')
+  const peekImg = $('img', peek)
+  const peekX = gsap.quickTo(peek, 'x', { duration: 0.6, ease: 'power3' })
+  const peekY = gsap.quickTo(peek, 'y', { duration: 0.6, ease: 'power3' })
+  const peekR = gsap.quickTo(peek, 'rotation', { duration: 0.5, ease: 'power3' })
+  let lastX = 0
   for (const row of $$('.row[data-shot]')) {
-    row.addEventListener('mouseenter', () => {
-      if (!finePointer.matches) return
+    row.addEventListener('mouseenter', (e) => {
+      if (!fineQuery.matches) return
       if (peekImg.getAttribute('src') !== row.dataset.shot) peekImg.src = row.dataset.shot
-      peekOn = true
+      gsap.set(peek, { x: e.clientX, y: e.clientY })
+      lastX = e.clientX
+      gsap.to(peek, {
+        autoAlpha: 1,
+        scale: 1,
+        duration: reduced() ? 0.2 : 0.45,
+        ease: 'power3.out',
+        overwrite: 'auto',
+      })
       peek.classList.add('on')
     })
+    row.addEventListener('mousemove', (e) => {
+      peekX(e.clientX)
+      peekY(e.clientY)
+      if (!reduced()) peekR(gsap.utils.clamp(-10, 10, (e.clientX - lastX) * 0.6))
+      lastX = e.clientX
+    })
     row.addEventListener('mouseleave', () => {
-      peekOn = false
       peek.classList.remove('on')
+      gsap.to(peek, {
+        autoAlpha: 0,
+        scale: 0.85,
+        rotation: 0,
+        duration: 0.3,
+        ease: 'power2.in',
+        overwrite: 'auto',
+      })
     })
   }
+  gsap.set(peek, { autoAlpha: 0, scale: 0.85 })
 
-  // Botões que "puxam" o cursor de leve.
+  /* ================= Botões magnéticos e inclinação da janela ================= */
   for (const el of $$('[data-magnetic]')) {
+    const mx = gsap.quickTo(el, 'x', { duration: 0.5, ease: 'power3' })
+    const my = gsap.quickTo(el, 'y', { duration: 0.5, ease: 'power3' })
     el.addEventListener('mousemove', (e) => {
-      if (reduced() || !finePointer.matches) return
+      if (reduced() || !fineQuery.matches) return
       const r = el.getBoundingClientRect()
-      const dx = e.clientX - (r.left + r.width / 2)
-      const dy = e.clientY - (r.top + r.height / 2)
-      el.style.transform = `translate(${(dx * 0.14).toFixed(1)}px, ${(dy * 0.24).toFixed(1)}px)`
+      mx((e.clientX - (r.left + r.width / 2)) * 0.3)
+      my((e.clientY - (r.top + r.height / 2)) * 0.4)
     })
-    el.addEventListener('mouseleave', () => (el.style.transform = ''))
+    el.addEventListener('mouseleave', () =>
+      gsap.to(el, { x: 0, y: 0, duration: 0.8, ease: 'elastic.out(1, 0.4)' }),
+    )
   }
 
-  /* ---------- Inclinação e paralaxe da janela ---------- */
   const heroShot = $('.hero-shot')
   const tilt = $('.tilt')
   heroShot.addEventListener('mousemove', (e) => {
-    if (reduced() || !finePointer.matches) return
+    if (reduced() || !fineQuery.matches) return
     const r = heroShot.getBoundingClientRect()
-    const x = (e.clientX - r.left) / r.width - 0.5
-    const y = (e.clientY - r.top) / r.height - 0.5
-    tilt.style.transform = `perspective(1800px) rotateY(${(x * 6).toFixed(2)}deg) rotateX(${(-y * 5).toFixed(2)}deg)`
+    gsap.to(tilt, {
+      rotateY: ((e.clientX - r.left) / r.width - 0.5) * 7,
+      rotateX: -((e.clientY - r.top) / r.height - 0.5) * 6,
+      transformPerspective: 1800,
+      duration: 0.8,
+      ease: 'power3.out',
+    })
   })
-  heroShot.addEventListener('mouseleave', () => (tilt.style.transform = ''))
+  heroShot.addEventListener('mouseleave', () =>
+    gsap.to(tilt, { rotateX: 0, rotateY: 0, duration: 1, ease: 'power3.out' }),
+  )
 
-  /* ---------- Rolagem: barra de leitura, menu, faixa de nomes e paralaxe ---------- */
-  const band = $('#band')
+  // Notas dos downloads se reembaralham ao passar o mouse.
+  for (const row of $$('.dl')) {
+    const key = $('.key', row)
+    const text = key.textContent
+    row.addEventListener('mouseenter', () => {
+      if (!reduced()) gsap.to(key, { duration: 0.6, scrambleText: { text, chars: '01/\\_-:.<>', speed: 1 } })
+    })
+  }
+
+  /* ================= Rolagem: barra, menu ================= */
   const nav = $('#nav')
-  const scrollbarFill = $('#scrollbar')
-  let lastY = window.scrollY
-  // O menu entra com uma animação; depois dela, quem move o menu é a rolagem.
-  nav.addEventListener('animationend', () => nav.classList.remove('rise'), { once: true })
-
-  function onScrollFrame() {
-    const y = window.scrollY
-    const max = document.documentElement.scrollHeight - window.innerHeight
-    scrollbarFill.style.transform = `scaleX(${max > 0 ? (y / max).toFixed(4) : 0})`
-    nav.classList.toggle('is-scrolled', y > 8)
-    nav.classList.toggle('is-away', !reduced() && y > 240 && y > lastY)
-    lastY = y
-    if (reduced()) {
-      band.style.transform = ''
-      heroShot.style.transform = ''
-      return
-    }
-    const r = band.getBoundingClientRect()
-    const vh = window.innerHeight
-    const p = Math.min(1, Math.max(0, (vh - r.top) / (vh + r.height)))
-    const span = Math.max(0, band.scrollWidth - band.parentElement.clientWidth + 96)
-    band.style.transform = `translate3d(${(-p * span).toFixed(1)}px,0,0)`
-    heroShot.style.transform = `translate3d(0,${Math.min(y, vh) * 0.12}px,0)`
-  }
-
-  /* ---------- Um laço só para tudo o que segue o mouse ---------- */
-  let lastScroll = -1
-  function frame() {
-    if (window.scrollY !== lastScroll) {
-      lastScroll = window.scrollY
-      onScrollFrame()
-    }
-    if (cursorOn) {
-      const k = reduced() ? 1 : 0.2
-      ringPos.x = lerp(ringPos.x, mouse.x, k)
-      ringPos.y = lerp(ringPos.y, mouse.y, k)
-      dot.style.transform = `translate3d(${mouse.x}px,${mouse.y}px,0)`
-      ring.style.transform = `translate3d(${ringPos.x.toFixed(1)}px,${ringPos.y.toFixed(1)}px,0)`
-    }
-    if (peekOn || peek.classList.contains('on')) {
-      const fast = reduced()
-      const nx = fast ? mouse.x : lerp(peekPos.x, mouse.x, 0.14)
-      const ny = fast ? mouse.y : lerp(peekPos.y, mouse.y, 0.14)
-      // Inclina na direção do movimento, como uma foto sendo arrastada.
-      const rot = fast ? 0 : lerp(peekPos.rot, Math.max(-8, Math.min(8, (mouse.x - peekPos.x) * 0.12)), 0.2)
-      peekPos.x = nx
-      peekPos.y = ny
-      peekPos.rot = rot
-      peek.style.transform = `translate3d(${nx.toFixed(1)}px,${ny.toFixed(1)}px,0) rotate(${rot.toFixed(2)}deg)`
-    } else {
-      peekPos.x = mouse.x
-      peekPos.y = mouse.y
-    }
-    requestAnimationFrame(frame)
-  }
-  window.addEventListener('resize', () => (lastScroll = -1), { passive: true })
-
-  /* ---------- Revelar ao rolar, contar até 14 e a marca do final ---------- */
-  const count = $('#count')
-  function countUp() {
-    if (reduced()) return
-    const t0 = performance.now()
-    const step = (now) => {
-      const p = Math.min(1, (now - t0) / 1100)
-      count.textContent = String(Math.round(14 * (1 - Math.pow(1 - p, 3))))
-      if (p < 1) requestAnimationFrame(step)
-    }
-    requestAnimationFrame(step)
-  }
-
-  // Quebra "All in One Dev" em letras, cada uma subindo de trás de uma máscara.
-  const outro = $('.outro')
-  const word = $('[data-split]')
-  const text = word.textContent
-  word.textContent = ''
-  word.setAttribute('aria-label', text)
-  ;[...text].forEach((c, k) => {
-    const clip = document.createElement('span')
-    clip.className = 'clip'
-    clip.setAttribute('aria-hidden', 'true')
-    const ch = document.createElement('span')
-    ch.className = 'ch'
-    ch.textContent = c === ' ' ? '\u00a0' : c
-    ch.style.transitionDelay = `${k * 35}ms`
-    clip.append(ch)
-    word.append(clip)
+  gsap.to('#scrollbar', { scaleX: 1, ease: 'none', scrollTrigger: { start: 0, end: 'max', scrub: 0.3 } })
+  ScrollTrigger.create({
+    start: 0,
+    end: 'max',
+    onUpdate: (self) => {
+      nav.classList.toggle('is-scrolled', self.scroll() > 8)
+      nav.classList.toggle('is-away', !reduced() && self.scroll() > 240 && self.direction === 1)
+    },
   })
 
-  let io = null
-  function reveal() {
-    if (io) io.disconnect()
-    const els = $$('[data-reveal]')
-    if (reduced() || !('IntersectionObserver' in window)) {
-      els.forEach((el) => el.classList.remove('pre'))
-      outro.classList.remove('pre-split')
-      outro.classList.add('in')
-      return
-    }
-    io = new IntersectionObserver(
-      (entries) => {
-        for (const en of entries) {
-          if (!en.isIntersecting) continue
-          const el = en.target
-          io.unobserve(el)
-          if (el === outro) {
-            outro.classList.remove('pre-split')
-            outro.classList.add('in')
-            continue
-          }
-          el.classList.remove('pre')
-          if (el.contains(count)) countUp()
-        }
-      },
-      { rootMargin: '0px 0px -12% 0px' },
-    )
-    // Só esconde o que ainda está fora da tela: sem script, tudo aparece normalmente.
-    const vh = window.innerHeight
-    const groups = new Map()
-    for (const el of els) {
-      if (el.getBoundingClientRect().top <= vh * 0.92) continue
-      // Linhas do mesmo grupo entram em cascata.
-      const parent = el.parentElement
-      const n = groups.get(parent) ?? 0
-      groups.set(parent, n + 1)
-      el.style.transitionDelay = `${Math.min(n, 8) * 45}ms`
-      el.classList.add('pre')
-      io.observe(el)
-    }
-    if (outro.getBoundingClientRect().top > vh * 0.92) {
-      outro.classList.add('pre-split')
-      io.observe(outro)
-    } else outro.classList.add('in')
-  }
+  /* ================= Entradas e revelações ================= */
+  // Divide os textos em linhas com máscara: cada linha sobe de trás de uma "janela".
+  const splitLines = (el) => SplitText.create(el, { type: 'lines', mask: 'lines', linesClass: 'ln' })
+  const metaEl = $('.meta')
+  const metaText = metaEl.textContent
+  const outroWord = $('.outro-word')
+  const outroText = outroWord.textContent.trim()
 
-  motion.addEventListener?.('change', () => {
-    useCursor()
-    reveal()
-    lastScroll = -1
-    play()
-  })
+  const mm = gsap.matchMedia()
+  mm.add(
+    { move: '(prefers-reduced-motion: no-preference)', still: '(prefers-reduced-motion: reduce)' },
+    (ctx) => {
+      const { move } = ctx.conditions
+      const reveal = ['.nav', '.hero-text > *', '.hero-shot', '[data-reveal]', '.outro-word', '.band']
+      gsap.set(reveal, { autoAlpha: 0 })
+      root.classList.remove('js')
 
+      if (!move) {
+        // Reduzir movimento: só esmaecer, sem deslocar nada.
+        gsap.to(['.nav', '.hero-text > *', '.hero-shot', '.band'], {
+          autoAlpha: 1,
+          duration: 0.6,
+          stagger: 0.05,
+        })
+        ScrollTrigger.batch('[data-reveal], .outro-word', {
+          start: 'top 92%',
+          onEnter: (els) => gsap.to(els, { autoAlpha: 1, duration: 0.6, stagger: 0.04 }),
+        })
+        $('.outro').classList.add('in')
+        return
+      }
+
+      /* ---- Hero ---- */
+      const lead = splitLines('.lead')
+      const tl = gsap.timeline({ defaults: { ease: 'expo.out', duration: 1.2 } })
+      tl.set(['.nav', '.hero-text > *', '.hero-shot', '.band'], { autoAlpha: 1 })
+        .from('.nav > *', { y: -24, autoAlpha: 0, stagger: 0.08, duration: 1, clearProps: 'transform' }, 0)
+        .from(
+          '.hero .bar',
+          { scaleY: 0, transformOrigin: '50% 100%', stagger: 0.08, duration: 1, clearProps: 'transform' },
+          0.1,
+        )
+        .fromTo(
+          metaEl,
+          { textContent: '' },
+          {
+            duration: 1.4,
+            ease: 'none',
+            scrambleText: { text: metaText, chars: '01/\\_-:.<>{}', speed: 0.5, revealDelay: 0.2 },
+          },
+          0.15,
+        )
+        .from('h1 .w > span', { yPercent: 115, rotate: 4, stagger: 0.045, duration: 1.3 }, 0.2)
+        .from(lead.lines, { yPercent: 110, stagger: 0.08 }, 0.6)
+        .from('.actions > *', { y: 30, autoAlpha: 0, stagger: 0.1, clearProps: 'transform' }, 0.75)
+        .from('.picker .small', { autoAlpha: 0, duration: 0.8 }, 0.85)
+        .from('.pick', { y: 24, autoAlpha: 0, stagger: 0.06, clearProps: 'transform' }, 0.9)
+        .from(
+          '.win',
+          {
+            rotateX: 22,
+            y: 120,
+            z: -200,
+            autoAlpha: 0,
+            transformPerspective: 1800,
+            transformOrigin: '50% 100%',
+            duration: 1.8,
+          },
+          0.35,
+        )
+        .from('.caption', { autoAlpha: 0, y: 12 }, 1.2)
+        .from('.band span', { yPercent: 60, autoAlpha: 0, stagger: 0.03 }, 0.9)
+
+      /* ---- Paralaxe da janela e faixa de nomes ---- */
+      gsap.to('.hero-shot', {
+        yPercent: 14,
+        ease: 'none',
+        scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true },
+      })
+      const band = $('#band')
+      gsap.to(band, {
+        x: () => -(band.scrollWidth - band.parentElement.clientWidth + 96),
+        ease: 'none',
+        scrollTrigger: {
+          trigger: '.band-wrap',
+          start: 'top bottom',
+          end: 'bottom top',
+          scrub: 0.8,
+          invalidateOnRefresh: true,
+        },
+      })
+
+      /* ---- Títulos e parágrafos: linhas subindo ao entrar na tela ---- */
+      for (const el of $$('h2, .side .body, .fact .body')) {
+        if (el.closest('.fact')) continue
+        const block = el.closest('[data-reveal]') ?? el
+        const split = splitLines(el)
+        gsap.set(block, { autoAlpha: 1 })
+        gsap.from(split.lines, {
+          yPercent: 110,
+          duration: 1.1,
+          ease: 'expo.out',
+          stagger: 0.08,
+          scrollTrigger: { trigger: el, start: 'top 88%' },
+        })
+      }
+
+      // O "14" conta de 0 a 14.
+      const count = $('#count')
+      gsap.from(count, {
+        textContent: 0,
+        duration: 1.4,
+        ease: 'power2.out',
+        snap: { textContent: 1 },
+        scrollTrigger: { trigger: count, start: 'top 88%' },
+      })
+
+      // Linhas da lista, fatos e downloads em cascata.
+      ScrollTrigger.batch('[data-reveal]:not(.side, .h2-wide)', {
+        start: 'top 92%',
+        onEnter: (els) =>
+          gsap.fromTo(
+            els,
+            { autoAlpha: 0, y: 40 },
+            { autoAlpha: 1, y: 0, duration: 1, ease: 'expo.out', stagger: 0.06, clearProps: 'transform' },
+          ),
+      })
+      for (const el of $$('.fact .body')) {
+        const split = splitLines(el)
+        gsap.from(split.lines, {
+          yPercent: 110,
+          duration: 1.1,
+          ease: 'expo.out',
+          stagger: 0.06,
+          delay: 0.15,
+          scrollTrigger: { trigger: el, start: 'top 92%' },
+        })
+      }
+      gsap.set('.draw', { scaleX: 0 })
+      ScrollTrigger.batch('.draw', {
+        start: 'top 92%',
+        onEnter: (els) => gsap.to(els, { scaleX: 1, duration: 1.4, ease: 'expo.out', stagger: 0.1 }),
+      })
+      ScrollTrigger.batch('.ic-fact', {
+        start: 'top 92%',
+        onEnter: (els) =>
+          gsap.from(els, {
+            scale: 0,
+            rotate: -30,
+            duration: 0.9,
+            ease: 'back.out(2)',
+            stagger: 0.1,
+            clearProps: 'transform',
+          }),
+      })
+
+      /* ---- Final: a marca, letra por letra ---- */
+      const chars = SplitText.create(outroWord, { type: 'chars', mask: 'chars', charsClass: 'ch' })
+      $('.outro-link').setAttribute('aria-label', `${outroText}: baixar`)
+      gsap.set(outroWord, { autoAlpha: 1 })
+      gsap.from(chars.chars, {
+        yPercent: 110,
+        rotate: 8,
+        duration: 1.2,
+        ease: 'expo.out',
+        stagger: 0.035,
+        scrollTrigger: {
+          trigger: '.outro',
+          start: 'top 80%',
+          onEnter: () => $('.outro').classList.add('in'),
+        },
+      })
+      // Passar o mouse na marca faz as letras pularem uma a uma.
+      $('.outro-link').addEventListener('mouseenter', () =>
+        gsap.fromTo(
+          chars.chars,
+          { y: 0 },
+          { y: -14, duration: 0.25, ease: 'power2.out', stagger: 0.025, yoyo: true, repeat: 1 },
+        ),
+      )
+
+      return () => {
+        lead.revert()
+        chars.revert()
+      }
+    },
+  )
+
+  motionQuery.addEventListener?.('change', play)
   show(0, false)
-  reveal()
   play()
-  requestAnimationFrame(frame)
+  // Fontes carregadas mudam a quebra das linhas: recalcula as posições.
+  document.fonts?.ready.then(() => ScrollTrigger.refresh())
 })()

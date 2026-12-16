@@ -113,16 +113,11 @@ kbd {
   color: var(--bg);
   border-radius: 10px;
   font-weight: 500;
-  transition:
-    background-color 200ms ease,
-    transform 150ms ease;
+  transition: background-color 200ms ease;
 }
 .btn:hover {
   background: #fff;
   color: var(--bg);
-}
-.btn:active {
-  transform: scale(0.97);
 }
 .btn svg {
   transition: transform 300ms var(--out);
@@ -213,7 +208,6 @@ h1 {
 }
 .w > span {
   display: inline-block;
-  animation: up 1000ms var(--out) both;
 }
 .lead {
   margin-top: 28px;
@@ -263,14 +257,10 @@ h1 {
   transition:
     background-color 200ms ease,
     border-color 200ms ease,
-    color 200ms ease,
-    transform 150ms ease;
+    color 200ms ease;
 }
 .pick:hover {
   background: #1a1d25;
-}
-.pick:active {
-  transform: scale(0.98);
 }
 .pick[aria-pressed='true'] {
   background: var(--s2);
@@ -304,12 +294,6 @@ h1 {
 }
 .bleed .caption {
   padding-right: 160px;
-}
-.win {
-  animation: win 1300ms var(--out) 300ms both;
-}
-.tilt {
-  transition: transform 700ms var(--out);
 }
 .window {
   border-radius: 14px;
@@ -545,7 +529,6 @@ h2 {
   background: rgba(231, 233, 238, 0.2);
   margin-bottom: 20px;
   transform-origin: left;
-  transition: transform 1200ms var(--out);
 }
 .ft {
   font-weight: 500;
@@ -570,103 +553,173 @@ h2 {
   color: var(--faint);
 }
 
-/* Cursor próprio (só com mouse; some com "reduzir movimento") */
+/* Cursor próprio, em dois modelos (o botão no menu troca). Só com mouse. */
 .has-cursor,
 .has-cursor a,
 .has-cursor button,
 .has-cursor .hot {
   cursor: none;
 }
-.cursor {
+.cursor,
+.cursor-tag {
   position: fixed;
   inset: 0 auto auto 0;
-  z-index: 60;
   pointer-events: none;
   display: none;
 }
-.has-cursor .cursor {
+.cursor {
+  z-index: 60;
+}
+.cursor-tag {
+  z-index: 61;
+}
+.has-cursor .cursor[hidden],
+.has-cursor .cursor-tag[hidden] {
   display: block;
 }
 .cursor-dot,
-.cursor-ring {
+.cursor-ring,
+.cursor-tag > span {
   position: fixed;
   left: 0;
   top: 0;
-  border-radius: 50%;
   will-change: transform;
+}
+.cursor-ring-in {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--s, 36px);
+  height: var(--s, 36px);
+  transform: translate(-50%, -50%) scale(var(--press, 1));
+  border-radius: 50%;
+  transition:
+    width 450ms var(--out),
+    height 450ms var(--out),
+    background-color 300ms ease,
+    border-color 300ms ease,
+    opacity 250ms ease,
+    transform 250ms var(--out);
 }
 .cursor-dot {
   width: 6px;
   height: 6px;
   margin: -3px 0 0 -3px;
+  border-radius: 50%;
   background: var(--ink);
   transition:
     opacity 200ms ease,
     background-color 300ms ease;
 }
-.cursor-ring {
-  width: 36px;
-  height: 36px;
-  margin: -18px 0 0 -18px;
-  border: 1px solid rgba(231, 233, 238, 0.35);
-  display: grid;
-  place-items: center;
-  transition:
-    width 350ms var(--out),
-    height 350ms var(--out),
-    margin 350ms var(--out),
-    background-color 300ms ease,
-    border-color 300ms ease,
-    opacity 200ms ease;
-}
-.cursor-label {
+.cursor-tag > span {
   font:
-    500 12px Inter,
+    500 13px Inter,
     sans-serif;
   color: var(--bg);
+  white-space: nowrap;
   opacity: 0;
   transition: opacity 200ms ease;
-  white-space: nowrap;
 }
-.cursor.is-link .cursor-ring {
-  width: 56px;
-  height: 56px;
-  margin: -28px 0 0 -28px;
-  border-color: rgba(231, 233, 238, 0.6);
+.cursor.is-down {
+  --press: 0.82;
 }
-.cursor.is-link .cursor-dot {
+.cursor.is-hidden,
+.cursor-tag.is-hidden {
   opacity: 0;
 }
-.cursor.is-label .cursor-ring {
-  width: 88px;
-  height: 88px;
-  margin: -44px 0 0 -44px;
+
+/* Modelo "anel": ponto + anel que vem atrás */
+.cursor[data-model='anel'] .cursor-ring-in {
+  border: 1px solid rgba(231, 233, 238, 0.4);
+}
+.cursor[data-model='anel'].is-link {
+  --s: 60px;
+}
+.cursor[data-model='anel'].is-link .cursor-ring-in {
+  border-color: rgba(231, 233, 238, 0.7);
+}
+.cursor[data-model='anel'].is-link .cursor-dot {
+  opacity: 0;
+}
+.cursor[data-model='anel'].is-hue {
+  --s: 22px;
+}
+.cursor[data-model='anel'].is-hue .cursor-ring-in {
+  border-color: rgb(var(--cc));
+}
+.cursor[data-model='anel'].is-hue .cursor-dot {
+  background: rgb(var(--cc));
+}
+
+/* Modelo "lente": um círculo que inverte as cores do que está embaixo */
+.cursor[data-model='lente'] {
+  mix-blend-mode: difference;
+}
+.cursor[data-model='lente'] .cursor-ring-in {
+  --s: 18px;
+  background: #fff;
+}
+.cursor[data-model='lente'] .cursor-dot {
+  opacity: 0;
+}
+.cursor[data-model='lente'].is-link .cursor-ring-in {
+  --s: 64px;
+}
+.cursor[data-model='lente'].is-text .cursor-ring-in {
+  --s: 150px;
+}
+.cursor[data-model='lente'].is-hue .cursor-ring-in {
+  --s: 44px;
+}
+
+/* Com rótulo ("Próxima", "Baixar"): círculo cheio e o texto por cima */
+.cursor.is-label .cursor-ring-in {
+  --s: 96px;
   background: var(--ink);
   border-color: var(--ink);
 }
-.cursor.is-label .cursor-label {
-  opacity: 1;
+.cursor[data-model='lente'].is-label {
+  mix-blend-mode: normal;
 }
 .cursor.is-label .cursor-dot {
   opacity: 0;
 }
-.cursor.is-hue .cursor-ring {
-  border-color: rgb(var(--cc));
-  width: 20px;
-  height: 20px;
-  margin: -10px 0 0 -10px;
+.cursor-tag.is-label > span {
+  opacity: 1;
 }
-.cursor.is-hue .cursor-dot {
-  background: rgb(var(--cc));
+
+/* Botão do menu que troca o modelo */
+.cursor-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  border: 1px solid rgba(231, 233, 238, 0.12);
+  background: transparent;
+  color: var(--muted);
+  transition:
+    color 200ms ease,
+    border-color 200ms ease,
+    background-color 200ms ease;
 }
-.cursor.is-down .cursor-ring {
-  width: 28px;
-  height: 28px;
-  margin: -14px 0 0 -14px;
+.cursor-toggle:hover {
+  color: var(--ink);
+  border-color: rgba(231, 233, 238, 0.3);
 }
-.cursor.is-hidden .cursor-dot,
-.cursor.is-hidden .cursor-ring {
-  opacity: 0;
+.has-cursor .cursor-toggle {
+  display: inline-flex;
+}
+
+/* Antes das animações começarem, o que vai "surgir" fica escondido (boot.js) */
+.js .nav,
+.js .hero-text > *,
+.js .hero-shot,
+.js [data-reveal],
+.js .outro-word,
+.js .band {
+  visibility: hidden;
 }
 
 /* Prévia da tela que segue o cursor na lista */
@@ -683,8 +736,6 @@ h2 {
   overflow: hidden;
   border: 1px solid rgba(231, 233, 238, 0.14);
   box-shadow: 0 32px 64px -24px rgba(0, 0, 0, 0.8);
-  opacity: 0;
-  transition: opacity 250ms ease;
   will-change: transform;
 }
 .peek img {
@@ -693,9 +744,6 @@ h2 {
   object-fit: cover;
   object-position: left top;
   display: block;
-}
-.peek.on {
-  opacity: 1;
 }
 
 /* Palavras do título que trocam a tela */
@@ -753,6 +801,9 @@ h2 {
     transform 500ms var(--out),
     border-color 300ms ease;
 }
+.nav > * {
+  will-change: transform;
+}
 .nav.is-scrolled {
   border-bottom-color: var(--line);
 }
@@ -760,9 +811,7 @@ h2 {
   transform: translateY(-100%);
 }
 [data-magnetic] {
-  transition:
-    background-color 200ms ease,
-    transform 500ms var(--out);
+  transition: background-color 200ms ease;
 }
 
 /* Encerramento: a marca grande, letra por letra */
@@ -846,12 +895,7 @@ h2 {
 }
 .outro-word .ch {
   display: inline-block;
-  transition:
-    transform 900ms var(--out),
-    color 400ms ease;
-}
-.outro.pre-split .ch {
-  transform: translateY(105%);
+  transition: color 400ms ease;
 }
 .outro-link:hover .ch {
   color: #fff;
@@ -894,14 +938,10 @@ h2 {
   .hot::after,
   .outro-word .ch,
   .outro-mark .bar,
-  [data-magnetic],
   .peek,
-  .cursor-ring,
+  .cursor-ring-in,
   .cursor-dot {
     transition: none;
-  }
-  .outro.pre-split .ch {
-    transform: none;
   }
 }
 
@@ -973,9 +1013,6 @@ h2 {
 .scrollbar[hidden] {
   display: block;
 }
-.has-cursor .cursor[hidden] {
-  display: block;
-}
 @media (max-width: 640px) {
   .peek[hidden] {
     display: none;
@@ -987,48 +1024,7 @@ h2 {
   margin-right: -0.08em;
 }
 
-/* Entradas */
-.rise {
-  animation: rise 900ms var(--out) both;
-}
-.d1 {
-  animation-delay: 120ms;
-}
-.d2 {
-  animation-delay: 620ms;
-}
-.d3 {
-  animation-delay: 760ms;
-}
-[data-reveal] {
-  transition:
-    opacity 900ms ease,
-    transform 1000ms var(--out);
-}
-.pre {
-  opacity: 0;
-  transform: translateY(32px);
-}
-.pre .draw {
-  transform: scaleX(0);
-}
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(16px);
-  }
-}
-@keyframes up {
-  from {
-    transform: translateY(110%);
-  }
-}
-@keyframes win {
-  from {
-    opacity: 0;
-    transform: perspective(1800px) rotateX(16deg) translateY(64px);
-  }
-}
+/* Entradas: feitas com GSAP (app.js) */
 @keyframes prog {
   from {
     transform: scaleX(0);
@@ -1102,9 +1098,6 @@ h2 {
   html {
     scroll-behavior: auto;
   }
-  .rise,
-  .w > span,
-  .win,
   .prog.run,
   .sweep.run {
     animation: none;
@@ -1121,8 +1114,6 @@ h2 {
   .fact .ic-fact,
   .titlebar p .ic,
   .arr,
-  [data-reveal],
-  .draw,
   .shot.is-active.wipe,
   .band span,
   .cap-dot {
@@ -1132,4 +1123,13 @@ h2 {
   .sweep {
     display: none;
   }
+}
+/* Máscaras do GSAP (SplitText): folga para acentos e letras que descem não serem cortados */
+.ch-mask {
+  padding: 0.14em 0.04em;
+  margin: -0.14em -0.04em;
+}
+.ln-mask {
+  padding-bottom: 0.1em;
+  margin-bottom: -0.1em;
 }
