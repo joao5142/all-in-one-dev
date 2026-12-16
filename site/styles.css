@@ -1091,3 +1091,34 @@ h2 {
     display: none;
   }
 }
+
+/* Celular: a tela da ferramenta abre dentro da linha tocada */
+.row-shot {
+  display: block;
+  flex-basis: 100%;
+  order: 4;
+  overflow: hidden;
+}
+.row-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 12px 0 4px;
+  border-radius: 10px;
+  border: 1px solid rgba(231, 233, 238, 0.1);
+}
+@media (hover: none), (max-width: 767px) {
+  .row[data-shot] {
+    cursor: pointer;
+  }
+  .row[data-shot] .key::after {
+    content: '+';
+    display: inline-block;
+    margin-left: 12px;
+    color: var(--muted);
+    transition: transform 300ms var(--out);
+  }
+  .row.is-open .key::after {
+    transform: rotate(45deg);
+  }
+}
