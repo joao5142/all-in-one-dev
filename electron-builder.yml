@@ -22,6 +22,8 @@ mac:
   target: [dmg, zip]
 linux:
   target: [AppImage, deb]
+  # O .deb exige um mantenedor com e-mail.
+  maintainer: João Paulo Ferreira Neto <45145741+joao5142@users.noreply.github.com>
 extraResources:
   - from: resources
     to: resources
