@@ -2,6 +2,8 @@
 
 Um app desktop (Windows, macOS e Linux) que junta num lugar só as ferramentas do dia a dia de quem programa: registro de horas com relatório em PDF, assistente de IA que trabalha nos seus arquivos, notas, wiki no formato do Obsidian, documentos técnicos, foco (Pomodoro), propostas, painel dos repositórios, cliente HTTP, cliente SQL, formatador de código, visualizador de XML e diagramas de banco.
 
+**Página do projeto:** [joao5142.github.io/all-in-one-dev](https://joao5142.github.io/all-in-one-dev/)
+
 Tudo o que você cria fica em **pastas e arquivos comuns no seu computador** (Markdown, JSON, `.http`). Nada vai para a nuvem, a não ser o que você mandar ao modelo de IA, e só se configurar uma chave.
 
 ![Tela inicial, tema escuro (Grafite)](docs/screenshots/escuro/01-inicio.png)
