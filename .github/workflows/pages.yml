@@ -28,14 +28,10 @@ jobs:
       # As imagens vêm dos prints do README, para não guardar cópias no repositório.
       - name: Juntar os arquivos
         run: |
-          mkdir -p _site/assets
+          mkdir -p _site/assets/telas
           cp -r site/. _site/
           cp resources/icon.png _site/assets/icon.png
-          cp docs/screenshots/escuro/02-horas.png _site/assets/horas.png
-          cp docs/screenshots/escuro/12-codigo.png _site/assets/codigo.png
-          cp docs/screenshots/escuro/03-assistente.png _site/assets/assistente.png
-          cp docs/screenshots/escuro/14-diagramas.png _site/assets/diagramas.png
-          cp docs/screenshots/escuro/04-notas.png _site/assets/notas.png
+          cp docs/screenshots/escuro/*.png _site/assets/telas/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
