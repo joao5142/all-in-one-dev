@@ -553,7 +553,7 @@ h2 {
   color: var(--faint);
 }
 
-/* Cursor próprio, em dois modelos (o botão no menu troca). Só com mouse. */
+/* Cursor próprio: um círculo que inverte as cores do que está embaixo. Só com mouse. */
 .has-cursor,
 .has-cursor a,
 .has-cursor button,
@@ -566,9 +566,11 @@ h2 {
   inset: 0 auto auto 0;
   pointer-events: none;
   display: none;
+  transition: opacity 250ms ease;
 }
 .cursor {
   z-index: 60;
+  mix-blend-mode: difference;
 }
 .cursor-tag {
   z-index: 61;
@@ -577,7 +579,6 @@ h2 {
 .has-cursor .cursor-tag[hidden] {
   display: block;
 }
-.cursor-dot,
 .cursor-ring,
 .cursor-tag > span {
   position: fixed;
@@ -589,27 +590,16 @@ h2 {
   position: absolute;
   left: 0;
   top: 0;
-  width: var(--s, 36px);
-  height: var(--s, 36px);
+  width: var(--s, 18px);
+  height: var(--s, 18px);
   transform: translate(-50%, -50%) scale(var(--press, 1));
   border-radius: 50%;
+  background: #fff;
   transition:
     width 450ms var(--out),
     height 450ms var(--out),
     background-color 300ms ease,
-    border-color 300ms ease,
-    opacity 250ms ease,
     transform 250ms var(--out);
-}
-.cursor-dot {
-  width: 6px;
-  height: 6px;
-  margin: -3px 0 0 -3px;
-  border-radius: 50%;
-  background: var(--ink);
-  transition:
-    opacity 200ms ease,
-    background-color 300ms ease;
 }
 .cursor-tag > span {
   font:
@@ -627,89 +617,25 @@ h2 {
 .cursor-tag.is-hidden {
   opacity: 0;
 }
-
-/* Modelo "anel": ponto + anel que vem atrás */
-.cursor[data-model='anel'] .cursor-ring-in {
-  border: 1px solid rgba(231, 233, 238, 0.4);
-}
-.cursor[data-model='anel'].is-link {
-  --s: 60px;
-}
-.cursor[data-model='anel'].is-link .cursor-ring-in {
-  border-color: rgba(231, 233, 238, 0.7);
-}
-.cursor[data-model='anel'].is-link .cursor-dot {
-  opacity: 0;
-}
-.cursor[data-model='anel'].is-hue {
-  --s: 22px;
-}
-.cursor[data-model='anel'].is-hue .cursor-ring-in {
-  border-color: rgb(var(--cc));
-}
-.cursor[data-model='anel'].is-hue .cursor-dot {
-  background: rgb(var(--cc));
-}
-
-/* Modelo "lente": um círculo que inverte as cores do que está embaixo */
-.cursor[data-model='lente'] {
-  mix-blend-mode: difference;
-}
-.cursor[data-model='lente'] .cursor-ring-in {
-  --s: 18px;
-  background: #fff;
-}
-.cursor[data-model='lente'] .cursor-dot {
-  opacity: 0;
-}
-.cursor[data-model='lente'].is-link .cursor-ring-in {
+.cursor.is-link {
   --s: 64px;
 }
-.cursor[data-model='lente'].is-text .cursor-ring-in {
-  --s: 150px;
-}
-.cursor[data-model='lente'].is-hue .cursor-ring-in {
+.cursor.is-hue {
   --s: 44px;
 }
-
-/* Com rótulo ("Próxima", "Baixar"): círculo cheio e o texto por cima */
-.cursor.is-label .cursor-ring-in {
-  --s: 96px;
-  background: var(--ink);
-  border-color: var(--ink);
+.cursor.is-text {
+  --s: 150px;
 }
-.cursor[data-model='lente'].is-label {
+/* Com rótulo ("Próxima", "Baixar"): círculo cheio, sem inverter, e o texto por cima */
+.cursor.is-label {
+  --s: 96px;
   mix-blend-mode: normal;
 }
-.cursor.is-label .cursor-dot {
-  opacity: 0;
+.cursor.is-label .cursor-ring-in {
+  background: var(--ink);
 }
 .cursor-tag.is-label > span {
   opacity: 1;
-}
-
-/* Botão do menu que troca o modelo */
-.cursor-toggle {
-  display: none;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  border: 1px solid rgba(231, 233, 238, 0.12);
-  background: transparent;
-  color: var(--muted);
-  transition:
-    color 200ms ease,
-    border-color 200ms ease,
-    background-color 200ms ease;
-}
-.cursor-toggle:hover {
-  color: var(--ink);
-  border-color: rgba(231, 233, 238, 0.3);
-}
-.has-cursor .cursor-toggle {
-  display: inline-flex;
 }
 
 /* Antes das animações começarem, o que vai "surgir" fica escondido (boot.js) */
@@ -736,6 +662,8 @@ h2 {
   overflow: hidden;
   border: 1px solid rgba(231, 233, 238, 0.14);
   box-shadow: 0 32px 64px -24px rgba(0, 0, 0, 0.8);
+  opacity: 0;
+  visibility: hidden;
   will-change: transform;
 }
 .peek img {
@@ -939,8 +867,7 @@ h2 {
   .outro-word .ch,
   .outro-mark .bar,
   .peek,
-  .cursor-ring-in,
-  .cursor-dot {
+  .cursor-ring-in {
     transition: none;
   }
 }
