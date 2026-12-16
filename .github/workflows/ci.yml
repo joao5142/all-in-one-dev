@@ -1,0 +1,71 @@
+# Confere cada mudança: tipos, lint (com as fronteiras entre camadas), testes,
+# vulnerabilidades nas dependências, build e os testes que abrem o app.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Toda segunda às 9h (Brasília): pega falhas novas nas dependências mesmo sem mudança no código.
+    - cron: '0 12 * * 1'
+  workflow_dispatch:
+
+# O mínimo: ler o código. Nenhum passo publica, comenta ou altera nada.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Tipos, lint, testes e auditoria
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Vulnerabilidades nas dependências
+        run: npm audit --audit-level=moderate
+      - name: Tipos + lint + testes de unidade
+        run: npm run check
+      - name: Formatação
+        run: npm run format:check
+      - name: Build
+        run: npm run build
+
+  e2e:
+    name: Testes de ponta a ponta
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # O Ubuntu 24.04 bloqueia o sandbox do Chromium para usuário comum; isto o libera
+      # (o app continua rodando COM sandbox, sem --no-sandbox).
+      - name: Liberar o sandbox do Electron
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: 'Rodar (sem os bancos, o teste do SQL é pulado)'
+        run: xvfb-run -a npm run e2e
+      - name: Capturas em caso de falha
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-capturas
+          path: e2e/out
+          retention-days: 7

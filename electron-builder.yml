@@ -1,0 +1,25 @@
+appId: com.devsuite.app
+productName: All in One Dev
+directories:
+  buildResources: resources
+  output: release/${version}
+files:
+  - out/**
+  - package.json
+# O servidor MCP é iniciado pelo `node` do Claude, que não lê de dentro do .asar.
+asarUnpack:
+  - out/mcp/**
+win:
+  target: [nsis, portable]
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+mac:
+  target: [dmg, zip]
+linux:
+  target: [AppImage, deb]
+extraResources:
+  - from: resources
+    to: resources
+# Trava recursos do Electron no executável (scripts/fuses.cjs).
+afterPack: scripts/fuses.cjs

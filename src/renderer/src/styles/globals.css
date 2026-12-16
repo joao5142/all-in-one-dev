@@ -1,0 +1,735 @@
+/* ---------- Temas ----------
+ * Cada tema define as mesmas variáveis (R G B). `data-theme` fica no <html>.
+ * Grafite é o padrão (também vale sem atributo).
+ */
+@import 'tailwindcss';
+
+@theme inline {
+  --color-bg: rgb(var(--bg));
+
+  --color-surface-1: rgb(var(--surface-1));
+  --color-surface-2: rgb(var(--surface-2));
+  --color-surface-3: rgb(var(--surface-3));
+
+  --color-line: rgb(var(--line));
+
+  --color-ink: rgb(var(--ink));
+  --color-ink-muted: rgb(var(--ink-muted));
+  --color-ink-faint: rgb(var(--ink-faint));
+
+  --color-accent: rgb(var(--accent));
+  --color-accent-hover: rgb(var(--accent));
+
+  --color-on-accent: rgb(var(--on-accent));
+  --color-selection: rgb(var(--accent));
+  --color-danger: rgb(var(--danger));
+  --color-warn: rgb(var(--warn));
+  --color-ok: rgb(var(--ok));
+
+  --color-hue: rgb(var(--hue));
+  --color-hue-hours: rgb(var(--hue-hours));
+  --color-hue-assistant: rgb(var(--hue-assistant));
+  --color-hue-notes: rgb(var(--hue-notes));
+  --color-hue-focus: rgb(var(--hue-focus));
+  --color-hue-code: rgb(var(--hue-code));
+  --color-hue-xml: rgb(var(--hue-xml));
+  --color-hue-diagrams: rgb(var(--hue-diagrams));
+  --color-hue-wiki: rgb(var(--hue-wiki));
+  --color-hue-docs: rgb(var(--hue-docs));
+  --color-hue-proposals: rgb(var(--hue-proposals));
+  --color-hue-projects: rgb(var(--hue-projects));
+  --color-hue-http: rgb(var(--hue-http));
+  --color-hue-sql: rgb(var(--hue-sql));
+
+  --color-tool-home: rgb(var(--accent));
+  --color-tool-code: rgb(var(--accent));
+  --color-tool-xml: rgb(var(--accent));
+  --color-tool-diagrams: rgb(var(--accent));
+  --color-tool-notes: rgb(var(--accent));
+  --color-tool-focus: rgb(var(--accent));
+  --color-tool-hours: rgb(var(--accent));
+  --color-tool-assistant: rgb(var(--accent));
+
+  --color-syn-key: rgb(var(--syn-key));
+  --color-syn-string: rgb(var(--syn-string));
+  --color-syn-number: rgb(var(--syn-number));
+  --color-syn-keyword: rgb(var(--syn-keyword));
+  --color-syn-null: rgb(var(--syn-null));
+  --color-syn-tag: rgb(var(--syn-tag));
+  --color-syn-attr: rgb(var(--syn-attr));
+  --color-syn-comment: rgb(var(--syn-comment));
+
+  --color-indigo-300: rgb(var(--accent));
+  --color-indigo-400: rgb(var(--accent));
+  --color-indigo-500: rgb(var(--accent));
+  --color-indigo-600: rgb(var(--accent));
+  --color-indigo-700: rgb(var(--accent));
+
+  --font-sans: 'Inter Variable', Inter, Segoe UI, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', Cascadia Code, Consolas, ui-monospace, monospace;
+}
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+}
+
+/* No v4 os botões perderam a mãozinha; aqui ela volta, como era no v3.
+   E o <dialog> volta a ficar no centro (o reset do v4 zera a margem dele). */
+@layer base {
+  dialog {
+    margin: auto;
+  }
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@layer base {
+  :root,
+  [data-theme='grafite'] {
+    color-scheme: dark;
+    --bg: 17 19 24;
+    --surface-1: 23 26 33;
+    --surface-2: 31 35 45;
+    --surface-3: 40 45 57;
+    --line: 42 47 58;
+    --ink: 231 233 238;
+    --ink-muted: 155 161 174;
+    --ink-faint: 111 118 132;
+    --accent: 139 152 255;
+    --on-accent: 13 15 20;
+    --ok: 74 222 128;
+    --warn: 251 191 36;
+    --danger: 248 113 113;
+    --syn-key: 125 211 252;
+    --syn-string: 134 239 172;
+    --syn-number: 251 191 36;
+    --syn-keyword: 199 146 234;
+    --syn-null: 244 114 182;
+    --syn-tag: 96 165 250;
+    --syn-attr: 244 114 182;
+    --syn-comment: 111 118 132;
+  }
+  [data-theme='papel'] {
+    color-scheme: light;
+    --bg: 245 244 240;
+    --surface-1: 255 255 255;
+    --surface-2: 238 236 230;
+    --surface-3: 226 223 214;
+    --line: 222 219 210;
+    --ink: 27 29 34;
+    --ink-muted: 89 96 108;
+    --ink-faint: 128 134 145;
+    --accent: 67 56 202;
+    --on-accent: 255 255 255;
+    --ok: 21 128 61;
+    --warn: 180 83 9;
+    --danger: 185 28 28;
+    --syn-key: 3 105 161;
+    --syn-string: 21 128 61;
+    --syn-number: 180 83 9;
+    --syn-keyword: 126 34 206;
+    --syn-null: 190 24 93;
+    --syn-tag: 29 78 216;
+    --syn-attr: 190 24 93;
+    --syn-comment: 128 134 145;
+  }
+  [data-theme='meia-noite'] {
+    color-scheme: dark;
+    --bg: 10 15 26;
+    --surface-1: 15 23 38;
+    --surface-2: 23 34 56;
+    --surface-3: 31 45 72;
+    --line: 34 48 74;
+    --ink: 230 237 247;
+    --ink-muted: 147 163 186;
+    --ink-faint: 98 114 140;
+    --accent: 34 211 238;
+    --on-accent: 6 32 42;
+    --ok: 52 211 153;
+    --warn: 251 191 36;
+    --danger: 251 113 133;
+    --syn-key: 125 211 252;
+    --syn-string: 110 231 183;
+    --syn-number: 253 224 71;
+    --syn-keyword: 196 181 253;
+    --syn-null: 249 168 212;
+    --syn-tag: 147 197 253;
+    --syn-attr: 249 168 212;
+    --syn-comment: 98 114 140;
+  }
+  [data-theme='papel'] {
+    --tag-0-fg: #1d5fb8;
+    --tag-0-bg: #e3edfb;
+    --tag-1-fg: #0f7a62;
+    --tag-1-bg: #dff3ec;
+    --tag-2-fg: #8a5a00;
+    --tag-2-bg: #f8ecd2;
+    --tag-3-fg: #6d43d6;
+    --tag-3-bg: #ece6fb;
+    --tag-4-fg: #a8344f;
+    --tag-4-bg: #f8e3e8;
+    --tag-5-fg: #3d6b0c;
+    --tag-5-bg: #e8f1d8;
+    --tag-6-fg: #0b6f82;
+    --tag-6-bg: #dcf1f5;
+  }
+  [data-theme='grafite'],
+  [data-theme='meia-noite'] {
+    --tag-0-fg: #8cb8ff;
+    --tag-0-bg: rgba(111, 168, 255, 0.14);
+    --tag-1-fg: #6fd3b4;
+    --tag-1-bg: rgba(92, 200, 168, 0.14);
+    --tag-2-fg: #f0c06e;
+    --tag-2-bg: rgba(240, 180, 92, 0.14);
+    --tag-3-fg: #b5a2ff;
+    --tag-3-bg: rgba(169, 147, 255, 0.16);
+    --tag-4-fg: #f59ab0;
+    --tag-4-bg: rgba(245, 154, 176, 0.14);
+    --tag-5-fg: #a8d672;
+    --tag-5-bg: rgba(168, 214, 114, 0.14);
+    --tag-6-fg: #6fd0e2;
+    --tag-6-bg: rgba(82, 198, 220, 0.14);
+  }
+  :root {
+    /* Os componentes antigos usam var(--tool): é o destaque do tema. */
+    --tool: rgb(var(--accent));
+    --hue: var(--accent);
+  }
+  .tag-tone-0 {
+    color: var(--tag-0-fg);
+    background: var(--tag-0-bg);
+  }
+  .tag-tone-1 {
+    color: var(--tag-1-fg);
+    background: var(--tag-1-bg);
+  }
+  .tag-tone-2 {
+    color: var(--tag-2-fg);
+    background: var(--tag-2-bg);
+  }
+  .tag-tone-3 {
+    color: var(--tag-3-fg);
+    background: var(--tag-3-bg);
+  }
+  .tag-tone-4 {
+    color: var(--tag-4-fg);
+    background: var(--tag-4-bg);
+  }
+  .tag-tone-5 {
+    color: var(--tag-5-fg);
+    background: var(--tag-5-bg);
+  }
+  .tag-tone-6 {
+    color: var(--tag-6-fg);
+    background: var(--tag-6-bg);
+  }
+}
+/* ---------- Um pouco de cor ----------
+ * Cada ferramenta tem uma cor (`--hue-*`). Ela aparece só em poucos lugares:
+ * ícone da barra lateral, selo do título, aba ativa e o elemento principal da
+ * tela. Os tons ficam no manifest.ts de cada ferramenta e viram `--hue-<id>`
+ * em app/tool-hues.ts; dentro de uma ferramenta, `--hue` é a cor dela.
+ * Tags: 7 tons suaves; o tom sai do nome da tag (`tagTone`).
+ */
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-bg font-sans text-[13px] text-ink antialiased;
+    margin: 0;
+    overflow: hidden;
+  }
+  ::selection {
+    background: rgb(var(--accent) / 0.3);
+  }
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: rgb(var(--line));
+    border-radius: 8px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  :focus-visible {
+    outline: 2px solid rgb(var(--accent));
+    outline-offset: 1px;
+  }
+}
+
+/* ---------- Destaque de sintaxe (classes geradas pelo langkit) ---------- */
+.code-hl .tok-keyword {
+  color: rgb(var(--syn-keyword));
+}
+.code-hl .tok-string,
+.code-hl .tree-string {
+  color: rgb(var(--syn-string));
+}
+.code-hl .tok-number,
+.code-hl .tree-number {
+  color: rgb(var(--syn-number));
+}
+.code-hl .tok-comment {
+  color: rgb(var(--syn-comment));
+  font-style: italic;
+}
+.code-hl .tok-func {
+  color: rgb(var(--syn-key));
+}
+.code-hl .tok-tag {
+  color: rgb(var(--syn-tag));
+}
+.code-hl .tok-attr {
+  color: rgb(var(--syn-attr));
+}
+.code-hl .tok-punct {
+  color: rgb(var(--ink-muted));
+}
+.code-hl .tok-ident {
+  color: rgb(var(--ink));
+}
+.code-hl .tree-key {
+  color: rgb(var(--syn-key));
+}
+.code-hl .tree-boolean {
+  color: rgb(var(--syn-keyword));
+}
+.code-hl .tree-null {
+  color: rgb(var(--syn-attr));
+}
+
+/* ---------- Diff por linha (langkit.createLineDiff) ---------- */
+.ldiff {
+  font-family: 'JetBrains Mono Variable', Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.ldiff-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.ldiff-cell {
+  display: flex;
+  min-width: 0;
+  border-right: 1px solid rgb(var(--line));
+}
+.ldiff-no {
+  flex: none;
+  width: 44px;
+  padding-right: 8px;
+  text-align: right;
+  color: rgb(var(--syn-comment));
+  user-select: none;
+}
+.ldiff-code {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  word-break: break-all;
+  padding-right: 8px;
+}
+.ldiff-add .ldiff-b,
+.ldiff-chg .ldiff-b {
+  background: rgb(var(--ok) / 0.12);
+}
+.ldiff-del .ldiff-a,
+.ldiff-chg .ldiff-a {
+  background: rgb(var(--danger) / 0.12);
+}
+.ldiff-empty {
+  background: repeating-linear-gradient(135deg, transparent 0 6px, rgb(var(--ink) / 0.03) 6px 12px);
+}
+.ldiff mark {
+  background: rgb(var(--warn) / 0.3);
+  color: inherit;
+  border-radius: 2px;
+}
+.ldiff-fold {
+  padding: 4px 12px;
+  color: rgb(var(--ink-muted));
+  background: rgb(var(--surface-1));
+  cursor: pointer;
+  text-align: center;
+}
+
+/* ---------- Markdown (prévia de notas) ---------- */
+.markdown {
+  line-height: 1.65;
+  font-size: 14px;
+}
+.markdown h1 {
+  font-size: 1.6em;
+  font-weight: 700;
+  margin: 0 0 0.6em;
+}
+.markdown h2 {
+  font-size: 1.3em;
+  font-weight: 600;
+  margin: 1.2em 0 0.5em;
+}
+.markdown h3 {
+  font-size: 1.1em;
+  font-weight: 600;
+  margin: 1em 0 0.4em;
+}
+.markdown p,
+.markdown ul,
+.markdown ol,
+.markdown pre,
+.markdown blockquote,
+.markdown table {
+  margin: 0 0 0.9em;
+}
+.markdown ul {
+  list-style: disc;
+  padding-left: 1.4em;
+}
+.markdown ol {
+  list-style: decimal;
+  padding-left: 1.4em;
+}
+.markdown code {
+  font-family: 'JetBrains Mono Variable', Consolas, monospace;
+  font-size: 0.86em;
+  background: rgb(var(--surface-2));
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+.markdown pre {
+  background: rgb(var(--surface-1));
+  border: 1px solid rgb(var(--line));
+  border-radius: 8px;
+  padding: 12px;
+  overflow-x: auto;
+}
+.markdown pre code {
+  background: none;
+  padding: 0;
+}
+.markdown a {
+  color: rgb(var(--accent));
+  text-decoration: underline;
+}
+.markdown blockquote {
+  border-left: 3px solid rgb(var(--line));
+  padding-left: 12px;
+  color: rgb(var(--ink-muted));
+}
+.markdown table {
+  border-collapse: collapse;
+}
+.markdown th,
+.markdown td {
+  border: 1px solid rgb(var(--line));
+  padding: 4px 8px;
+}
+.markdown input[type='checkbox'] {
+  margin-right: 6px;
+}
+
+/* ---------- React Flow (diagramas) ---------- */
+.react-flow__attribution {
+  display: none;
+}
+.react-flow__controls-button {
+  background: rgb(var(--surface-1));
+  border-bottom-color: rgb(var(--line));
+  color: rgb(var(--ink));
+  fill: rgb(var(--ink));
+}
+.react-flow__controls-button:hover {
+  background: rgb(var(--surface-2));
+}
+.react-flow__minimap {
+  background: rgb(var(--surface-1));
+  border: 1px solid rgb(var(--line));
+  border-radius: 8px;
+}
+
+/* ---------- Relatório das Horas (papel claro; vale para a prévia e para o PDF) ---------- */
+/* O papel é sempre claro, qualquer que seja o tema do app: sem isso as margens
+   do PDF saem na cor do tema escuro (o Chromium pinta a margem pelo color-scheme). */
+html.report-mode {
+  color-scheme: light;
+}
+html.report-mode,
+html.report-mode body,
+html.report-mode #root {
+  height: auto;
+  overflow: visible;
+  background: #fff;
+}
+.report-table {
+  border-collapse: collapse;
+}
+.report-table thead {
+  display: table-header-group; /* repete o cabeçalho em cada página do PDF */
+}
+.report-table tr {
+  break-inside: avoid;
+}
+.report-md {
+  margin-top: 4px;
+}
+.report-md > * {
+  margin: 0 0 4px;
+}
+.report-md > *:last-child {
+  margin-bottom: 0;
+}
+.report-md ul,
+.report-md ol {
+  padding-left: 18px;
+  list-style: revert;
+}
+.report-md code {
+  font-family: 'JetBrains Mono Variable', Consolas, monospace;
+  font-size: 0.95em;
+}
+.report-md a {
+  color: inherit;
+  text-decoration: underline;
+}
+/* Link escrito pelo modelo: só texto, com o endereço à vista (não abre com clique). */
+.ext-link {
+  border-bottom: 1px dashed rgb(var(--ink-faint));
+  cursor: help;
+}
+
+/* ---------- Wiki e Mermaid ---------- */
+.mermaid-view svg {
+  max-width: 100%;
+  height: auto;
+}
+.mermaid-natural svg {
+  display: block;
+}
+.wiki-md > h1:first-child {
+  font-size: 28px;
+  margin-top: 8px;
+}
+.wiki-md img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+  margin: 8px 0;
+}
+.wiki-md mark {
+  background: rgb(var(--hue-notes) / 0.25);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 2px;
+}
+.wiki-md a {
+  color: rgb(var(--hue));
+  text-decoration: underline;
+  text-decoration-color: rgb(var(--hue) / 0.4);
+  text-underline-offset: 3px;
+}
+.wiki-md a.wiki-link-missing {
+  color: rgb(var(--ink-muted));
+  text-decoration-style: dashed;
+}
+.wiki-md .wiki-mermaid {
+  margin: 12px 0;
+  padding: 16px;
+  border: 1px solid rgb(var(--line));
+  border-radius: 10px;
+  background: rgb(var(--surface-1));
+  overflow-x: auto;
+}
+.wiki-md .wiki-mermaid svg {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+}
+.wiki-missing {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border: 1px dashed rgb(var(--line));
+  border-radius: 8px;
+  color: rgb(var(--ink-muted));
+  font-size: 12px;
+}
+
+/* ---------- Editor "Live Preview" (Wiki) ---------- */
+.live-preview .cm-editor {
+  height: 100%;
+}
+.live-preview .cm-lp-h {
+  font-weight: 700;
+  line-height: 1.3;
+}
+.live-preview .cm-lp-h1 {
+  font-size: 1.75em;
+  padding-top: 0.5em;
+}
+.live-preview .cm-lp-h2 {
+  font-size: 1.45em;
+  padding-top: 0.45em;
+}
+.live-preview .cm-lp-h3 {
+  font-size: 1.22em;
+  padding-top: 0.35em;
+}
+.live-preview .cm-lp-h4,
+.live-preview .cm-lp-h5,
+.live-preview .cm-lp-h6 {
+  font-size: 1.05em;
+  padding-top: 0.3em;
+}
+.live-preview .cm-lp-code {
+  font-family: 'JetBrains Mono Variable', Consolas, monospace;
+  font-size: 0.88em;
+  background: rgb(var(--surface-2));
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+.live-preview .cm-lp-codeblock {
+  font-family: 'JetBrains Mono Variable', Consolas, monospace;
+  font-size: 0.86em;
+  background: rgb(var(--surface-1));
+  border-left: 1px solid rgb(var(--line));
+  border-right: 1px solid rgb(var(--line));
+  padding: 0 12px !important;
+}
+.live-preview .cm-lp-quote {
+  border-left: 3px solid rgb(var(--hue) / 0.6);
+  padding-left: 14px !important;
+  color: rgb(var(--ink-muted));
+}
+.live-preview .cm-lp-link {
+  color: rgb(var(--hue));
+  text-decoration: underline;
+  text-decoration-color: rgb(var(--hue) / 0.4);
+  text-underline-offset: 3px;
+  cursor: text;
+}
+.live-preview .cm-lp-callout {
+  font-weight: 700;
+  color: rgb(var(--ink));
+}
+.live-preview .cm-lp-highlight {
+  background: rgb(var(--hue-notes) / 0.25);
+  border-radius: 3px;
+}
+.live-preview .cm-lp-bullet {
+  display: inline-block;
+  width: 1ch;
+  color: rgb(var(--ink-muted));
+  font-weight: 700;
+}
+.live-preview .cm-lp-task {
+  width: 15px;
+  height: 15px;
+  margin: 0 6px 0 0;
+  vertical-align: -2px;
+  accent-color: rgb(var(--ok));
+  cursor: pointer;
+}
+.live-preview .cm-lp-done {
+  color: rgb(var(--ink-faint));
+  text-decoration: line-through;
+}
+.live-preview .cm-lp-hr {
+  display: inline-block;
+  width: 100%;
+  border-top: 1px solid rgb(var(--line));
+  vertical-align: middle;
+}
+.live-preview .cm-lp-image img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+  margin: 6px 0;
+}
+.live-preview .cm-lp-mermaid,
+.live-preview .cm-lp-table {
+  margin: 8px 0;
+  padding: 12px;
+  border: 1px solid rgb(var(--line));
+  border-radius: 10px;
+  background: rgb(var(--surface-1));
+  overflow-x: auto;
+  color: rgb(var(--ink-muted));
+  font-size: 13px;
+}
+.live-preview .cm-lp-table {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.live-preview .cm-lp-mermaid svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+.live-preview .cm-lp-missing {
+  display: inline-block;
+  padding: 4px 10px;
+  border: 1px dashed rgb(var(--line));
+  border-radius: 8px;
+  color: rgb(var(--ink-muted));
+  font-size: 12px;
+}
+
+/* Arrastando a borda de um painel: o cursor fica de redimensionar e nada é selecionado. */
+body.is-resizing,
+body.is-resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+/* ---------- Docs ---------- */
+/* Selo do tipo: fundo suave na cor do tipo; o texto escurece no tema claro e clareia nos escuros. */
+.doc-badge {
+  background: color-mix(in srgb, var(--doc-accent) 16%, transparent);
+  color: var(--doc-text);
+}
+[data-theme='grafite'] .doc-badge,
+[data-theme='meia-noite'] .doc-badge {
+  color: color-mix(in srgb, var(--doc-accent) 55%, white);
+}
+.doc-read .wiki-mermaid {
+  text-align: center;
+}
+
+/* Tarefas "- [ ]" na leitura: a linha toda marca e desmarca. */
+.md-task {
+  cursor: pointer;
+  user-select: none;
+  border-radius: 4px;
+}
+.md-task:hover {
+  background: rgb(var(--surface-2) / 0.6);
+}
+.md-task input[type='checkbox'] {
+  cursor: pointer;
+}

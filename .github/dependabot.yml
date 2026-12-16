@@ -1,0 +1,20 @@
+# Pedidos semanais de atualização. As de segurança chegam assim que saem.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    groups:
+      # Atualizações pequenas juntas num pedido só; as grandes (major) vêm separadas.
+      dependencias:
+        update-types: [minor, patch]
+    labels: [dependências]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    labels: [dependências]

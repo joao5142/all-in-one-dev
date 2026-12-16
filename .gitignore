@@ -1,0 +1,16 @@
+node_modules
+out
+dist
+release
+*.log
+.DS_Store
+*.tsbuildinfo
+_to_delete
+
+# Segredos: a chave do OpenRouter fica em .env e nunca vai para o git.
+.env
+.env.*
+!.env.example
+
+# Testes de ponta a ponta: capturas e arquivos de cada execução
+e2e/out

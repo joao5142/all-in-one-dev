@@ -1,0 +1,200 @@
+[
+  {
+    "category": "git",
+    "title": "Desfazer último commit (mantém arquivos)",
+    "code": "git reset --soft HEAD~1",
+    "desc": "Remove o commit mas mantém as alterações no stage."
+  },
+  {
+    "category": "git",
+    "title": "Descartar alterações locais",
+    "code": "git checkout -- .\ngit clean -fd",
+    "desc": "Reseta arquivos modificados e remove untracked."
+  },
+  {
+    "category": "git",
+    "title": "Renomear branch atual",
+    "code": "git branch -m novo-nome",
+    "desc": "Renomeia a branch local atual."
+  },
+  {
+    "category": "git",
+    "title": "Criar branch a partir de outra",
+    "code": "git checkout -b feature/x origin/main",
+    "desc": "Cria nova branch baseada em main remoto."
+  },
+  {
+    "category": "git",
+    "title": "Stash com nome",
+    "code": "git stash push -m \"wip: ajuste header\"",
+    "desc": "Guarda alterações com mensagem descritiva."
+  },
+  {
+    "category": "git",
+    "title": "Forçar pull (sobrescrever local)",
+    "code": "git fetch origin\ngit reset --hard origin/main",
+    "desc": "Sincroniza com remoto descartando alterações locais."
+  },
+  {
+    "category": "git",
+    "title": "Ver log compacto",
+    "code": "git log --oneline --graph --all -20",
+    "desc": "Visualização gráfica e enxuta dos últimos commits."
+  },
+  {
+    "category": "regex",
+    "title": "Validar e-mail",
+    "code": "^[\\w.+-]+@[\\w-]+\\.[\\w.-]+$",
+    "desc": "Valida formato básico de e-mail."
+  },
+  {
+    "category": "regex",
+    "title": "Capturar URLs",
+    "code": "https?:\\/\\/[\\w.-]+(?:\\/[\\w./?=&%-]*)?",
+    "desc": "Extrai URLs http/https de um texto."
+  },
+  {
+    "category": "regex",
+    "title": "CPF brasileiro",
+    "code": "^\\d{3}\\.?\\d{3}\\.?\\d{3}-?\\d{2}$",
+    "desc": "Aceita CPF com ou sem máscara."
+  },
+  {
+    "category": "regex",
+    "title": "Remover espaços extras",
+    "code": "/\\s+/g  →  ' '",
+    "desc": "Substitui múltiplos espaços por um só."
+  },
+  {
+    "category": "shell",
+    "title": "Buscar texto recursivamente",
+    "code": "grep -rn \"TODO\" ./src --include=\"*.js\"",
+    "desc": "Encontra TODOs nos arquivos JS de src/."
+  },
+  {
+    "category": "shell",
+    "title": "Liberar porta ocupada (Linux/Mac)",
+    "code": "lsof -ti:3000 | xargs kill -9",
+    "desc": "Mata o processo que está na porta 3000."
+  },
+  {
+    "category": "shell",
+    "title": "Liberar porta ocupada (Windows)",
+    "code": "netstat -ano | findstr :3000\ntaskkill /PID <PID> /F",
+    "desc": "Identifica e mata processo na porta 3000 no Windows."
+  },
+  {
+    "category": "shell",
+    "title": "Tamanho de pastas (top 10)",
+    "code": "du -sh */ | sort -hr | head -10",
+    "desc": "Lista as 10 maiores pastas do diretório atual."
+  },
+  {
+    "category": "shell",
+    "title": "Encontrar arquivos modificados hoje",
+    "code": "find . -mtime -1 -type f",
+    "desc": "Lista arquivos alterados nas últimas 24h."
+  },
+  {
+    "category": "docker",
+    "title": "Limpar containers parados",
+    "code": "docker container prune -f",
+    "desc": "Remove todos os containers não em execução."
+  },
+  {
+    "category": "docker",
+    "title": "Limpar tudo (cuidado!)",
+    "code": "docker system prune -a --volumes",
+    "desc": "Limpa containers, imagens, volumes e networks não usados."
+  },
+  {
+    "category": "docker",
+    "title": "Logs em tempo real",
+    "code": "docker logs -f --tail 100 <container>",
+    "desc": "Acompanha logs do container."
+  },
+  {
+    "category": "docker",
+    "title": "Entrar no shell do container",
+    "code": "docker exec -it <container> sh",
+    "desc": "Abre shell interativo dentro do container."
+  },
+  {
+    "category": "node",
+    "title": "Atualizar todas as dependências",
+    "code": "npx npm-check-updates -u\nnpm install",
+    "desc": "Atualiza package.json e instala versões mais recentes."
+  },
+  {
+    "category": "node",
+    "title": "Limpar cache do npm",
+    "code": "rm -rf node_modules package-lock.json\nnpm cache clean --force\nnpm install",
+    "desc": "Reset completo do npm em casos de erro de dependência."
+  },
+  {
+    "category": "node",
+    "title": "Listar pacotes desatualizados",
+    "code": "npm outdated",
+    "desc": "Mostra dependências com versões mais novas disponíveis."
+  },
+  {
+    "category": "vscode",
+    "title": "Multi-cursor",
+    "code": "Alt + Click  (Win/Linux)\nOpt + Click  (Mac)",
+    "desc": "Adiciona vários cursores em pontos diferentes."
+  },
+  {
+    "category": "vscode",
+    "title": "Ir para arquivo",
+    "code": "Ctrl + P  (Win/Linux)\nCmd + P  (Mac)",
+    "desc": "Quick open: navega rapidamente entre arquivos."
+  },
+  {
+    "category": "vscode",
+    "title": "Comando palette",
+    "code": "Ctrl + Shift + P  (Win/Linux)\nCmd + Shift + P  (Mac)",
+    "desc": "Acessa todos os comandos do editor."
+  },
+  {
+    "category": "vscode",
+    "title": "Renomear símbolo (refactor)",
+    "code": "F2",
+    "desc": "Renomeia variável/função em todos os lugares onde é usada."
+  },
+  {
+    "category": "sql",
+    "title": "Listar tabelas (Postgres)",
+    "code": "SELECT table_name\nFROM information_schema.tables\nWHERE table_schema = 'public';",
+    "desc": "Mostra todas as tabelas do schema public."
+  },
+  {
+    "category": "sql",
+    "title": "Tamanho do banco (Postgres)",
+    "code": "SELECT pg_size_pretty(pg_database_size('mydb'));",
+    "desc": "Mostra o tamanho ocupado pelo banco."
+  },
+  {
+    "category": "sql",
+    "title": "Duplicatas em uma coluna",
+    "code": "SELECT email, COUNT(*)\nFROM users\nGROUP BY email\nHAVING COUNT(*) > 1;",
+    "desc": "Encontra valores repetidos."
+  },
+  {
+    "category": "css",
+    "title": "Centralizar com flex",
+    "code": "display: flex;\nalign-items: center;\njustify-content: center;",
+    "desc": "Centralização vertical e horizontal num container flex."
+  },
+  {
+    "category": "css",
+    "title": "Truncar texto com reticências",
+    "code": "white-space: nowrap;\noverflow: hidden;\ntext-overflow: ellipsis;",
+    "desc": "Corta texto longo em uma linha."
+  },
+  {
+    "category": "css",
+    "title": "Grid responsivo automático",
+    "code": "display: grid;\ngrid-template-columns: repeat(auto-fill, minmax(240px, 1fr));\ngap: 16px;",
+    "desc": "Cards que se reorganizam conforme largura disponível."
+  }
+]
