@@ -59,7 +59,8 @@ jobs:
     permissions:
       contents: write
     strategy:
-      fail-fast: true
+      # Um sistema com problema não cancela os outros (os arquivos que deram certo continuam no rascunho).
+      fail-fast: false
       matrix:
         include:
           - os: windows-latest
@@ -85,13 +86,24 @@ jobs:
         run: npm run build
 
       - name: Gerar e enviar para a Release
-        run: npx electron-builder ${{ matrix.target }} --publish always
+        shell: bash
         env:
+          TARGET: ${{ matrix.target }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Assinatura de código: fica desligada enquanto os segredos não existirem (docs/VERSOES.md).
-          CSC_LINK: ${{ runner.os == 'macOS' && secrets.MAC_CSC_LINK || secrets.WIN_CSC_LINK }}
-          CSC_KEY_PASSWORD: ${{ runner.os == 'macOS' && secrets.MAC_CSC_KEY_PASSWORD || secrets.WIN_CSC_KEY_PASSWORD }}
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          # Assinatura de código: só entra se os segredos existirem (docs/VERSOES.md).
+          SIGN_LINK: ${{ runner.os == 'macOS' && secrets.MAC_CSC_LINK || secrets.WIN_CSC_LINK }}
+          SIGN_PASSWORD: ${{ runner.os == 'macOS' && secrets.MAC_CSC_KEY_PASSWORD || secrets.WIN_CSC_KEY_PASSWORD }}
+          SIGN_APPLE_ID: ${{ secrets.APPLE_ID }}
+          SIGN_APPLE_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          SIGN_APPLE_TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        # Variável vazia não é o mesmo que ausente para o electron-builder: com CSC_LINK="" ele
+        # tenta abrir a pasta do projeto como certificado e falha. Só exporta o que tem valor.
+        run: |
+          export CSC_IDENTITY_AUTO_DISCOVERY=false
+          if [ -n "$SIGN_LINK" ]; then
+            export CSC_LINK="$SIGN_LINK" CSC_KEY_PASSWORD="$SIGN_PASSWORD"
+          fi
+          if [ -n "$SIGN_APPLE_ID" ]; then
+            export APPLE_ID="$SIGN_APPLE_ID" APPLE_APP_SPECIFIC_PASSWORD="$SIGN_APPLE_PASSWORD" APPLE_TEAM_ID="$SIGN_APPLE_TEAM"
+          fi
+          npx electron-builder "$TARGET" --publish always
