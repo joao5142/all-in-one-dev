@@ -67,7 +67,9 @@ jobs:
             target: --win
           - os: ubuntu-latest
             target: --linux
-          - os: macos-latest
+          # Versão fixa em vez de macos-latest: em dez/2026 o macos-latest (macOS 26) ficou sem
+          # máquina livre para a conta (o job nem começava). Trocar quando o 26 estabilizar.
+          - os: macos-15
             target: --mac
     steps:
       - uses: actions/checkout@v4
