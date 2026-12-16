@@ -19,6 +19,7 @@ import { registerSqlIpc } from './ipc/register-sql'
 import type { SqlRuntime } from './ipc/register-sql'
 import type { ProcessRunner } from './services/process-runner'
 import { registerProposalsIpc } from './ipc/register-proposals'
+import { registerUpdatesIpc } from './ipc/register-updates'
 import { registerIpc } from './ipc/register'
 import { buildAppMenu, createTray } from './menu'
 import { AppContext } from './app-context'
@@ -86,6 +87,7 @@ void app.whenReady().then(async () => {
   registerHttpIpc()
   sqlRuntime = registerSqlIpc({ getWindow: () => mainWindow, ctx })
   registerAssistantIpc({ getWindow: () => mainWindow, ctx })
+  registerUpdatesIpc({ getWindow: () => mainWindow, ctx })
   scheduleBackups(ctx)
 
   // Tema e fundo da última sessão, para a janela não abrir piscando em outra cor.

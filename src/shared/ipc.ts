@@ -35,6 +35,7 @@ import type { DocPdfInput, LegacyImportResult } from './docs'
 import type { CustomCommand, ProjectsConfig, RepoStatus, RunEvent, RunInfo } from './projects'
 import type { Proposal, ProposalsFile } from './proposals'
 import type { LibraryArea, LibraryEntry, LibraryNode, OpenedFile } from './library'
+import type { UpdateInfo } from './updates'
 
 export const IPC = {
   libraryInfo: 'library:info',
@@ -147,6 +148,13 @@ export const IPC = {
   windowSetIcon: 'window:set-icon',
   appVersion: 'app:version',
   appCommand: 'app:command',
+
+  updatesInfo: 'updates:info',
+  updatesCheck: 'updates:check',
+  updatesInstall: 'updates:install',
+  updatesSetAuto: 'updates:set-auto',
+  updatesOpenNotes: 'updates:open-notes',
+  updatesChanged: 'updates:changed',
 } as const
 
 export interface BackupStatus {
@@ -389,6 +397,18 @@ export interface DevSuiteApi {
   app: {
     version(): Promise<string>
     onCommand(listener: (command: AppCommand) => void): () => void
+  }
+  /** Atualização automática pelas Releases do GitHub (veja docs/VERSOES.md). */
+  updates: {
+    info(): Promise<UpdateInfo>
+    /** Procura agora, mesmo com a busca automática desligada. */
+    check(): Promise<UpdateInfo>
+    /** Fecha o app, instala a versão já baixada e reabre. */
+    install(): Promise<void>
+    setAuto(on: boolean): Promise<UpdateInfo>
+    /** Abre no navegador a página da versão no GitHub. */
+    openNotes(version: string): Promise<void>
+    onChanged(listener: (info: UpdateInfo) => void): () => void
   }
 }
 

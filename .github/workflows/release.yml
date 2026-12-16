@@ -1,0 +1,72 @@
+# Gera os instaladores e os envia para uma Release em rascunho quando você cria uma tag de versão
+# (ex.: v1.1.0). Nada chega a quem usa o app até você publicar o rascunho no GitHub.
+# Passo a passo em docs/VERSOES.md.
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+# Por padrão, só leitura. O job abaixo pede escrita só para anexar os arquivos à Release.
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Instaladores (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: windows-latest
+            target: --win
+          - os: ubuntu-latest
+            target: --linux
+          - os: macos-latest
+            target: --mac
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # A tag precisa apontar para um commit que já está na main (que só recebe PRs com o CI verde)
+      # e ter o mesmo número do package.json.
+      - name: Conferir tag e versão
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::A tag $TAG não está na main."; exit 1; }
+          VERSION="v$(node -p "require('./package.json').version")"
+          [ "$TAG" = "$VERSION" ] || { echo "::error::Tag $TAG, mas o package.json diz $VERSION."; exit 1; }
+
+      - run: npm ci
+      - name: Vulnerabilidades nas dependências
+        run: npm audit --audit-level=moderate
+      - name: Build
+        run: npm run build
+
+      - name: Gerar e enviar para a Release
+        run: npx electron-builder ${{ matrix.target }} --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Assinatura de código: fica desligada enquanto os segredos não existirem (docs/VERSOES.md).
+          CSC_LINK: ${{ runner.os == 'macOS' && secrets.MAC_CSC_LINK || secrets.WIN_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ runner.os == 'macOS' && secrets.MAC_CSC_KEY_PASSWORD || secrets.WIN_CSC_KEY_PASSWORD }}
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}

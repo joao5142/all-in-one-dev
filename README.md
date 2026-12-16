@@ -227,9 +227,11 @@ npm run build:linux   # Linux: AppImage e .deb
 
 Os arquivos saem em `release/<versão>/`. A versão vem do `version` do `package.json`.
 
+**Atualizações:** o instalador do Windows e o AppImage se atualizam sozinhos a partir das [Releases](https://github.com/joao5142/all-in-one-dev/releases) do GitHub (Ajustes → Atualizações). Como publicar uma versão, o que é conferido e como ligar a assinatura estão em [docs/VERSOES.md](docs/VERSOES.md).
+
 Bom saber:
 
-- **O app não é assinado.** No Windows, o SmartScreen avisa na primeira vez: clique em "Mais informações" e depois em "Executar assim mesmo". No macOS, abra com clique direito → **Abrir**, ou rode `xattr -dr com.apple.quarantine "/Applications/All in One Dev.app"`. Para distribuir para outras pessoas, configure a assinatura no `electron-builder.yml` ([guia](https://www.electron.build/code-signing)).
+- **O app ainda não é assinado.** No Windows, o SmartScreen avisa na primeira vez: clique em "Mais informações" e depois em "Executar assim mesmo". No macOS, abra com clique direito → **Abrir**, ou rode `xattr -dr com.apple.quarantine "/Applications/All in One Dev.app"`. Para distribuir para outras pessoas, configure a assinatura no `electron-builder.yml` ([guia](https://www.electron.build/code-signing)).
 - **Linux (.deb):** o pacote `.deb` precisa de um mantenedor com e-mail. Ponha `"author": "Nome <email@exemplo.com>"` no `package.json`, ou `maintainer` em `linux` no `electron-builder.yml`.
 - **Nome e ícone:** `productName` e `appId` ficam no `electron-builder.yml`. Os ícones ficam em `resources/icon.ico` (Windows) e `resources/icon.png` (macOS e Linux, 512×512 ou maior).
 - **Travas de segurança:** depois de empacotar, `scripts/fuses.cjs` desliga no executável recursos do Electron que não são usados (rodar como Node, `--inspect`, etc.).
@@ -289,7 +291,7 @@ Achou uma falha? **Não abra uma issue pública**: avise em particular pela aba 
 
 ```bash
 npm run check                # tipos + lint + 300+ testes de unidade
-npm run e2e                  # build + 14 testes que abrem o app (Playwright)
+npm run e2e                  # build + 16 testes que abrem o app (Playwright)
 npm run e2e:only -- docs     # só alguns, usando o build que já existe
 npm run screenshots          # refaz as imagens deste README (tema escuro e claro) com dados de exemplo
 ```

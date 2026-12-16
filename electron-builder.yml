@@ -11,6 +11,10 @@ asarUnpack:
   - out/mcp/**
 win:
   target: [nsis, portable]
+  # Quando houver certificado de assinatura (docs/VERSOES.md), descomente com o nome exato do
+  # certificado: a atualização automática passa a recusar instalador de outro publicador.
+  # signtoolOptions:
+  #   publisherName: ['João Paulo Ferreira Neto']
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
@@ -23,3 +27,12 @@ extraResources:
     to: resources
 # Trava recursos do Electron no executável (scripts/fuses.cjs).
 afterPack: scripts/fuses.cjs
+
+# Atualização automática: o app procura versões novas nas Releases deste repositório.
+# O workflow de release (.github/workflows/release.yml) cria a Release como rascunho;
+# ela só chega a quem usa o app depois que você clica em "Publish release" no GitHub.
+publish:
+  provider: github
+  owner: joao5142
+  repo: all-in-one-dev
+  releaseType: draft
