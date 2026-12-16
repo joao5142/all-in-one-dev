@@ -7,36 +7,42 @@
   const TOOLS = [
     {
       label: 'Horas',
+      icon: 'calendar-clock',
       hue: '92,200,168',
       bar: 0,
       caption: 'Horas: o mês de cada projeto e o relatório em PDF com a sua marca',
     },
     {
       label: 'Código',
+      icon: 'braces',
       hue: '111,168,255',
       bar: 1,
       caption: 'Código: formata, valida e compara JSON, SQL, JS, HTML, XML, YAML e Markdown',
     },
     {
       label: 'Assistente',
+      icon: 'sparkles',
       hue: '169,147,255',
       bar: 2,
       caption: 'Assistente: uma IA que organiza seus arquivos, só dentro da biblioteca',
     },
     {
       label: 'Diagramas',
+      icon: 'workflow',
       hue: '236,140,196',
       bar: 3,
       caption: 'Diagramas: o banco desenhado a partir do SQL ou DBML, e diagramas Mermaid',
     },
     {
       label: 'Notas',
+      icon: 'notebook-pen',
       hue: '240,180,92',
       bar: 4,
       caption: 'Notas: Markdown, texto ou código, com pastas, tags e busca',
     },
     {
       label: 'SQL',
+      icon: 'database',
       hue: '124,196,240',
       bar: 1,
       caption: 'SQL: MySQL, PostgreSQL e SQLite, abertos em só leitura até você destravar',
@@ -65,6 +71,7 @@
   const sweep = $('.sweep')
   const label = $('#win-label')
   const caption = $('#caption')
+  const winIcon = $('#win-icon')
   let active = 0
   let timer = null
   let paused = false
@@ -97,6 +104,7 @@
     hots.forEach((h) => h.classList.toggle('on', Number(h.dataset.tool) === i))
     bandWords.forEach((w) => w.classList.toggle('on', Number(w.dataset.t) === i))
     label.textContent = tool.label
+    winIcon.setAttribute('href', `#i-${tool.icon}`)
     caption.textContent = tool.caption
     progress()
   }
@@ -186,7 +194,8 @@
   let peekOn = false
 
   function useCursor() {
-    cursorOn = finePointer.matches && !reduced()
+    // O cursor próprio vale também com "reduzir movimento": só deixa de ter o atraso do anel.
+    cursorOn = finePointer.matches
     document.body.classList.toggle('has-cursor', cursorOn)
   }
   useCursor()
@@ -298,8 +307,9 @@
       onScrollFrame()
     }
     if (cursorOn) {
-      ringPos.x = lerp(ringPos.x, mouse.x, 0.2)
-      ringPos.y = lerp(ringPos.y, mouse.y, 0.2)
+      const k = reduced() ? 1 : 0.2
+      ringPos.x = lerp(ringPos.x, mouse.x, k)
+      ringPos.y = lerp(ringPos.y, mouse.y, k)
       dot.style.transform = `translate3d(${mouse.x}px,${mouse.y}px,0)`
       ring.style.transform = `translate3d(${ringPos.x.toFixed(1)}px,${ringPos.y.toFixed(1)}px,0)`
     }

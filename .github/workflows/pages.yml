@@ -32,6 +32,14 @@ jobs:
           cp -r site/. _site/
           cp resources/icon.png _site/assets/icon.png
           cp docs/screenshots/escuro/*.png _site/assets/telas/
+      # Versão no endereço do CSS e do JS: o navegador nunca mistura a página nova com arquivos antigos do cache.
+      - name: Versionar CSS e JS
+        run: |
+          css=$(sha256sum _site/styles.css | cut -c1-10)
+          js=$(sha256sum _site/app.js | cut -c1-10)
+          sed -i "s|href=\"styles.css\"|href=\"styles.css?v=$css\"|; s|src=\"app.js\"|src=\"app.js?v=$js\"|" _site/index.html
+          grep -q "styles.css?v=$css" _site/index.html
+          grep -q "app.js?v=$js" _site/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
