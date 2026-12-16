@@ -235,8 +235,8 @@ h1 {
   margin-bottom: 12px;
 }
 .picks {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
   gap: 8px;
 }
 .pick {
@@ -1059,4 +1059,35 @@ h2 {
 .ln-mask {
   padding-bottom: 0.1em;
   margin-bottom: -0.1em;
+}
+
+/* Celular: os atalhos viram uma linha só, que desliza com o dedo; sem as teclas (não há teclado) */
+@media (max-width: 640px) {
+  .picker {
+    margin-top: 40px;
+  }
+  .picks {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    margin: 0 -20px;
+    padding: 0 20px 4px;
+  }
+  .picks::-webkit-scrollbar {
+    display: none;
+  }
+  .pick {
+    flex: none;
+    min-height: 40px;
+    padding: 0 14px;
+    gap: 8px;
+    border-radius: 999px;
+    scroll-snap-align: start;
+    scroll-margin-left: 20px;
+  }
+  .pick .keys {
+    display: none;
+  }
 }

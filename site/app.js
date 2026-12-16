@@ -8,7 +8,7 @@
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel))
   const root = document.documentElement
   const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
-  const fineQuery = window.matchMedia('(hover: hover) and (pointer: fine)')
+  const fineQuery = window.matchMedia('(hover: hover) and (pointer: fine) and (min-width: 768px)')
   const reduced = () => motionQuery.matches
   const { gsap, ScrollTrigger, SplitText, ScrambleTextPlugin } = window
 
@@ -107,6 +107,13 @@
       restart(sweep, 'run')
     }
     picks.forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)))
+    // No celular a linha de atalhos desliza: traz o atual para a vista, sem mexer na rolagem da página.
+    const row = picks[0].parentElement
+    if (row.scrollWidth > row.clientWidth) {
+      const b = picks[i]
+      if (b)
+        row.scrollTo({ left: b.offsetLeft - row.offsetLeft - 20, behavior: reduced() ? 'auto' : 'smooth' })
+    }
     bars.forEach((b, k) => b.classList.toggle('on', k === tool.bar))
     hots.forEach((h) => h.classList.toggle('on', Number(h.dataset.tool) === i))
     bandWords.forEach((w) => w.classList.toggle('on', Number(w.dataset.t) === i))
