@@ -25,12 +25,143 @@
     <script src="app.js" defer></script>
   </head>
   <body>
-    <div class="scrollbar" aria-hidden="true"><span id="scrollbar"></span></div>
-    <div class="cursor" aria-hidden="true">
+    <!-- Ícones: Lucide (ISC), os mesmos do app -->
+    <svg class="sprite" xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true">
+      <symbol id="i-house" viewBox="0 0 24 24">
+        <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
+        <path
+          d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
+        />
+      </symbol>
+      <symbol id="i-calendar-clock" viewBox="0 0 24 24">
+        <path d="M16 2v3" />
+        <path d="M17 15.5v1.7l1 .625" />
+        <path d="M21 8.936V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.935" />
+        <path d="M3 9h9.873" />
+        <path d="M8 2v3" />
+        <circle cx="17" cy="17" r="5" />
+      </symbol>
+      <symbol id="i-sparkles" viewBox="0 0 24 24">
+        <path
+          d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"
+        />
+        <path d="M20 2v4" />
+        <path d="M22 4h-4" />
+        <circle cx="4" cy="20" r="2" />
+      </symbol>
+      <symbol id="i-notebook-pen" viewBox="0 0 24 24">
+        <path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4" />
+        <path d="M2 6h4" />
+        <path d="M2 10h4" />
+        <path d="M2 14h4" />
+        <path d="M2 18h4" />
+        <path
+          d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"
+        />
+      </symbol>
+      <symbol id="i-book-open-text" viewBox="0 0 24 24">
+        <path d="M12 5v16" />
+        <path d="M16 13h2" />
+        <path d="M16 9h2" />
+        <path
+          d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"
+        />
+        <path d="M6 13h2" />
+        <path d="M6 9h2" />
+      </symbol>
+      <symbol id="i-file-text" viewBox="0 0 24 24">
+        <path
+          d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
+        />
+        <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+        <path d="M10 9H8" />
+        <path d="M16 13H8" />
+        <path d="M16 17H8" />
+      </symbol>
+      <symbol id="i-timer" viewBox="0 0 24 24">
+        <line x1="10" x2="14" y1="2" y2="2" />
+        <line x1="12" x2="15" y1="14" y2="11" />
+        <circle cx="12" cy="14" r="8" />
+      </symbol>
+      <symbol id="i-briefcase" viewBox="0 0 24 24">
+        <path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+        <rect width="20" height="14" x="2" y="6" rx="2" />
+      </symbol>
+      <symbol id="i-git-branch" viewBox="0 0 24 24">
+        <path d="M15 6a9 9 0 0 0-9 9V3" />
+        <circle cx="18" cy="6" r="3" />
+        <circle cx="6" cy="18" r="3" />
+      </symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+        <path d="M2 12h20" />
+      </symbol>
+      <symbol id="i-database" viewBox="0 0 24 24">
+        <ellipse cx="12" cy="5" rx="9" ry="3" />
+        <path d="M3 5v14a9 3 0 0 0 18 0V5" />
+        <path d="M3 12a9 3 0 0 0 18 0" />
+      </symbol>
+      <symbol id="i-braces" viewBox="0 0 24 24">
+        <path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1" />
+        <path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1" />
+      </symbol>
+      <symbol id="i-code-xml" viewBox="0 0 24 24">
+        <path d="m18 16 4-4-4-4" />
+        <path d="m6 8-4 4 4 4" />
+        <path d="m14.5 4-5 16" />
+      </symbol>
+      <symbol id="i-workflow" viewBox="0 0 24 24">
+        <rect width="8" height="8" x="3" y="3" rx="2" />
+        <path d="M7 11v4a2 2 0 0 0 2 2h4" />
+        <rect width="8" height="8" x="13" y="13" rx="2" />
+      </symbol>
+      <symbol id="i-folder-open" viewBox="0 0 24 24">
+        <path
+          d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"
+        />
+      </symbol>
+      <symbol id="i-shield-check" viewBox="0 0 24 24">
+        <path
+          d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+        />
+        <path d="m9 12 2 2 4-4" />
+      </symbol>
+      <symbol id="i-database-zap" viewBox="0 0 24 24">
+        <ellipse cx="12" cy="5" rx="9" ry="3" />
+        <path d="M3 5v14a9 3 0 0 0 12 2.84" />
+        <path d="M21 5v3" />
+        <path d="m21 12-3 5h4l-3 5" />
+        <path d="M3 12a9 3 0 0 0 11.59 2.87" />
+      </symbol>
+      <symbol id="i-badge-check" viewBox="0 0 24 24">
+        <path
+          d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76"
+        />
+        <path d="m16 9-5.5 5.5L8 12" />
+      </symbol>
+      <symbol id="i-monitor" viewBox="0 0 24 24">
+        <rect width="20" height="14" x="2" y="3" rx="2" />
+        <line x1="8" x2="16" y1="21" y2="21" />
+        <line x1="12" x2="12" y1="17" y2="21" />
+      </symbol>
+      <symbol id="i-laptop" viewBox="0 0 24 24">
+        <path
+          d="M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z"
+        />
+        <path d="M20.054 15.987H3.946" />
+      </symbol>
+      <symbol id="i-terminal" viewBox="0 0 24 24">
+        <path d="M12 19h8" />
+        <path d="m4 17 6-6-6-6" />
+      </symbol>
+    </svg>
+    <div class="scrollbar" aria-hidden="true" hidden><span id="scrollbar"></span></div>
+    <div class="cursor" aria-hidden="true" hidden>
       <div class="cursor-ring"><span class="cursor-label"></span></div>
       <div class="cursor-dot"></div>
     </div>
-    <div class="peek" aria-hidden="true"><img alt="" width="1440" height="900" /></div>
+    <div class="peek" aria-hidden="true" hidden><img alt="" width="1440" height="900" /></div>
     <div class="page" id="topo">
       <header class="nav rise" id="nav">
         <a class="brand" href="#topo"
@@ -105,22 +236,82 @@
               <div class="picks">
                 <button class="pick" type="button" data-i="0" aria-pressed="true">
                   <span class="keys"><kbd>Ctrl</kbd><kbd>6</kbd></span
+                  ><svg
+                    class="ic ic-sm"
+                    width="15"
+                    height="15"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <use href="#i-calendar-clock" /></svg
                   >Horas<span class="prog"></span>
                 </button>
                 <button class="pick" type="button" data-i="1" aria-pressed="false">
                   <span class="keys"><kbd>Ctrl</kbd><kbd>1</kbd></span
+                  ><svg
+                    class="ic ic-sm"
+                    width="15"
+                    height="15"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <use href="#i-braces" /></svg
                   >Código<span class="prog"></span>
                 </button>
                 <button class="pick" type="button" data-i="2" aria-pressed="false">
                   <span class="keys"><kbd>Ctrl</kbd><kbd>7</kbd></span
+                  ><svg
+                    class="ic ic-sm"
+                    width="15"
+                    height="15"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <use href="#i-sparkles" /></svg
                   >Assistente<span class="prog"></span>
                 </button>
                 <button class="pick" type="button" data-i="3" aria-pressed="false">
                   <span class="keys"><kbd>Ctrl</kbd><kbd>3</kbd></span
+                  ><svg
+                    class="ic ic-sm"
+                    width="15"
+                    height="15"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <use href="#i-workflow" /></svg
                   >Diagramas<span class="prog"></span>
                 </button>
                 <button class="pick" type="button" data-i="4" aria-pressed="false">
                   <span class="keys"><kbd>Ctrl</kbd><kbd>4</kbd></span
+                  ><svg
+                    class="ic ic-sm"
+                    width="15"
+                    height="15"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <use href="#i-notebook-pen" /></svg
                   >Notas<span class="prog"></span>
                 </button>
               </div>
@@ -133,7 +324,21 @@
                 <div class="window">
                   <div class="titlebar">
                     <span></span><span></span><span></span>
-                    <p>All in One Dev · <span id="win-label">Horas</span></p>
+                    <p>
+                      <svg
+                        class="ic ic-sm"
+                        width="15"
+                        height="15"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <use id="win-icon" href="#i-calendar-clock" /></svg
+                      >All in One Dev · <span id="win-label">Horas</span>
+                    </p>
                   </div>
                   <div class="screen">
                     <img
@@ -217,37 +422,128 @@
               <div class="group">
                 <p class="small" data-reveal>Dia a dia</p>
                 <div class="row" data-reveal data-c="139,152,255" data-shot="assets/telas/01-inicio.png">
-                  <span class="nm"><i class="dot"></i>Início</span
+                  <span class="nm"
+                    ><svg
+                      class="ic"
+                      width="18"
+                      height="18"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <use href="#i-house" /></svg
+                    >Início</span
                   ><span class="tx">Tarefas do dia, o mês nas Horas, o foco e uma pergunta rápida</span
                   ><span class="key">Ctrl 0</span>
                 </div>
                 <div class="row" data-reveal data-c="92,200,168" data-shot="assets/telas/02-horas.png">
-                  <span class="nm"><i class="dot"></i>Horas</span
+                  <span class="nm"
+                    ><svg
+                      class="ic"
+                      width="18"
+                      height="18"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <use href="#i-calendar-clock" /></svg
+                    >Horas</span
                   ><span class="tx">O que foi feito em cada projeto, mês a mês, e o relatório em PDF</span
                   ><span class="key">Ctrl 6</span>
                 </div>
                 <div class="row" data-reveal data-c="169,147,255" data-shot="assets/telas/03-assistente.png">
-                  <span class="nm"><i class="dot"></i>Assistente</span
+                  <span class="nm"
+                    ><svg
+                      class="ic"
+                      width="18"
+                      height="18"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <use href="#i-sparkles" /></svg
+                    >Assistente</span
                   ><span class="tx">Chat com IA que lê e organiza seus arquivos</span
                   ><span class="key">Ctrl 7</span>
                 </div>
                 <div class="row" data-reveal data-c="240,180,92" data-shot="assets/telas/04-notas.png">
-                  <span class="nm"><i class="dot"></i>Notas</span
+                  <span class="nm"
+                    ><svg
+                      class="ic"
+                      width="18"
+                      height="18"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <use href="#i-notebook-pen" /></svg
+                    >Notas</span
                   ><span class="tx">Markdown, texto ou código, com pastas, tags e prévia</span
                   ><span class="key">Ctrl 4</span>
                 </div>
                 <div class="row" data-reveal data-c="168,214,114" data-shot="assets/telas/05-wiki.png">
-                  <span class="nm"><i class="dot"></i>Wiki</span
+                  <span class="nm"
+                    ><svg
+                      class="ic"
+                      width="18"
+                      height="18"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <use href="#i-book-open-text" /></svg
+                    >Wiki</span
                   ><span class="tx">Cofres do Obsidian com links, imagens e Mermaid</span
                   ><span class="key">Ctrl 8</span>
                 </div>
                 <div class="row" data-reveal data-c="147,174,240" data-shot="assets/telas/06-docs.png">
-                  <span class="nm"><i class="dot"></i>Docs</span
+                  <span class="nm"
+                    ><svg
+                      class="ic"
+                      width="18"
+                      height="18"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <use href="#i-file-text" /></svg
+                    >Docs</span
                   ><span class="tx">ADR, RFC, postmortem e runbook com modelo e PDF</span
                   ><span class="key">Ctrl 9</span>
                 </div>
                 <div class="row" data-reveal data-c="243,139,109" data-shot="assets/telas/07-foco.png">
-                  <span class="nm"><i class="dot"></i>Foco</span
+                  <span class="nm"
+                    ><svg
+                      class="ic"
+                      width="18"
+                      height="18"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <use href="#i-timer" /></svg
+                    >Foco</span
                   ><span class="tx">Pomodoro, foco em tela cheia e sequência de dias</span
                   ><span class="key">Ctrl 5</span>
                 </div>
@@ -255,7 +551,20 @@
               <div class="group">
                 <p class="small" data-reveal>Empresa</p>
                 <div class="row" data-reveal data-c="111,211,148" data-shot="assets/telas/08-propostas.png">
-                  <span class="nm"><i class="dot"></i>Propostas</span
+                  <span class="nm"
+                    ><svg
+                      class="ic"
+                      width="18"
+                      height="18"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <use href="#i-briefcase" /></svg
+                    >Propostas</span
                   ><span class="tx">Orçamentos por hora, valor fixo ou etapa, com PDF</span
                   ><span class="key"></span>
                 </div>
@@ -263,32 +572,110 @@
               <div class="group">
                 <p class="small" data-reveal>Ferramentas</p>
                 <div class="row" data-reveal data-c="156,186,216" data-shot="assets/telas/09-projetos.png">
-                  <span class="nm"><i class="dot"></i>Projetos</span
+                  <span class="nm"
+                    ><svg
+                      class="ic"
+                      width="18"
+                      height="18"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <use href="#i-git-branch" /></svg
+                    >Projetos</span
                   ><span class="tx">O git de todos os repositórios e comandos em um clique</span
                   ><span class="key"></span>
                 </div>
                 <div class="row" data-reveal data-c="215,138,230" data-shot="assets/telas/10-http.png">
-                  <span class="nm"><i class="dot"></i>HTTP</span
+                  <span class="nm"
+                    ><svg
+                      class="ic"
+                      width="18"
+                      height="18"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <use href="#i-globe" /></svg
+                    >HTTP</span
                   ><span class="tx">Requisições em arquivos .http, com ambientes e segredos</span
                   ><span class="key"></span>
                 </div>
                 <div class="row" data-reveal data-c="124,196,240" data-shot="assets/telas/11-sql.png">
-                  <span class="nm"><i class="dot"></i>SQL</span
+                  <span class="nm"
+                    ><svg
+                      class="ic"
+                      width="18"
+                      height="18"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <use href="#i-database" /></svg
+                    >SQL</span
                   ><span class="tx">MySQL, PostgreSQL e SQLite, com travas para produção</span
                   ><span class="key"></span>
                 </div>
                 <div class="row" data-reveal data-c="111,168,255" data-shot="assets/telas/12-codigo.png">
-                  <span class="nm"><i class="dot"></i>Código</span
+                  <span class="nm"
+                    ><svg
+                      class="ic"
+                      width="18"
+                      height="18"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <use href="#i-braces" /></svg
+                    >Código</span
                   ><span class="tx">Formatar, validar e comparar nove linguagens</span
                   ><span class="key">Ctrl 1</span>
                 </div>
                 <div class="row" data-reveal data-c="82,198,220" data-shot="assets/telas/13-xml.png">
-                  <span class="nm"><i class="dot"></i>XML</span
+                  <span class="nm"
+                    ><svg
+                      class="ic"
+                      width="18"
+                      height="18"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <use href="#i-code-xml" /></svg
+                    >XML</span
                   ><span class="tx">Árvore, XPath, conversão para JSON e o padrão TISS</span
                   ><span class="key">Ctrl 2</span>
                 </div>
                 <div class="row" data-reveal data-c="236,140,196" data-shot="assets/telas/14-diagramas.png">
-                  <span class="nm"><i class="dot"></i>Diagramas</span
+                  <span class="nm"
+                    ><svg
+                      class="ic"
+                      width="18"
+                      height="18"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <use href="#i-workflow" /></svg
+                    >Diagramas</span
                   ><span class="tx">Banco a partir de SQL ou DBML, e Mermaid</span
                   ><span class="key">Ctrl 3</span>
                 </div>
@@ -303,6 +690,19 @@
             <div class="facts">
               <div class="fact" data-reveal>
                 <div class="draw"></div>
+                <svg
+                  class="ic ic-fact"
+                  width="22"
+                  height="22"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <use href="#i-folder-open" />
+                </svg>
                 <p class="ft">Arquivos comuns</p>
                 <p class="body">
                   Notas, wiki, horas e requisições ficam numa pasta que você escolhe. Abra com qualquer
@@ -311,6 +711,19 @@
               </div>
               <div class="fact" data-reveal>
                 <div class="draw"></div>
+                <svg
+                  class="ic ic-fact"
+                  width="22"
+                  height="22"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <use href="#i-shield-check" />
+                </svg>
                 <p class="ft">A IA não sai da pasta</p>
                 <p class="body">
                   O assistente só lê e altera dentro da biblioteca. Quem garante é o app, e o .env e as chaves
@@ -319,6 +732,19 @@
               </div>
               <div class="fact" data-reveal>
                 <div class="draw"></div>
+                <svg
+                  class="ic ic-fact"
+                  width="22"
+                  height="22"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <use href="#i-database-zap" />
+                </svg>
                 <p class="ft">SQL só leitura por padrão</p>
                 <p class="body">
                   MySQL, PostgreSQL e SQLite abrem travados. Para alterar dados, você destrava e vê a prévia
@@ -327,6 +753,19 @@
               </div>
               <div class="fact" data-reveal>
                 <div class="draw"></div>
+                <svg
+                  class="ic ic-fact"
+                  width="22"
+                  height="22"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <use href="#i-badge-check" />
+                </svg>
                 <p class="ft">Atualização conferida</p>
                 <p class="body">
                   Versões novas vêm do GitHub, com o arquivo conferido antes de instalar. Nunca volta versão.
@@ -347,7 +786,21 @@
             </div>
             <div class="list">
               <a class="row dl" data-reveal href="https://github.com/joao5142/all-in-one-dev/releases/latest"
-                ><span class="nm">Windows</span><span class="tx">Instalador ou versão portátil (.exe)</span
+                ><span class="nm"
+                  ><svg
+                    class="ic"
+                    width="18"
+                    height="18"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <use href="#i-monitor" /></svg
+                  >Windows</span
+                ><span class="tx">Instalador ou versão portátil (.exe)</span
                 ><span class="key">se atualiza sozinho</span
                 ><svg
                   class="arr"
@@ -365,8 +818,21 @@
                   <path d="m13 6 6 6-6 6" /></svg
               ></a>
               <a class="row dl" data-reveal href="https://github.com/joao5142/all-in-one-dev/releases/latest"
-                ><span class="nm">macOS</span><span class="tx">Imagem de disco (.dmg)</span
-                ><span class="key">ainda sem assinatura</span
+                ><span class="nm"
+                  ><svg
+                    class="ic"
+                    width="18"
+                    height="18"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <use href="#i-laptop" /></svg
+                  >macOS</span
+                ><span class="tx">Imagem de disco (.dmg)</span><span class="key">ainda sem assinatura</span
                 ><svg
                   class="arr"
                   width="16"
@@ -383,8 +849,21 @@
                   <path d="m13 6 6 6-6 6" /></svg
               ></a>
               <a class="row dl" data-reveal href="https://github.com/joao5142/all-in-one-dev/releases/latest"
-                ><span class="nm">Linux</span><span class="tx">AppImage ou pacote .deb</span
-                ><span class="key">AppImage se atualiza</span
+                ><span class="nm"
+                  ><svg
+                    class="ic"
+                    width="18"
+                    height="18"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <use href="#i-terminal" /></svg
+                  >Linux</span
+                ><span class="tx">AppImage ou pacote .deb</span><span class="key">AppImage se atualiza</span
                 ><svg
                   class="arr"
                   width="16"
