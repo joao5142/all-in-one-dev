@@ -8,6 +8,6 @@ export const manifest = {
   shortcut: 'Ctrl+5',
   group: 'daily',
   icon: Timer,
-  description: 'Pomodoro, tarefas, snippets e floresta.',
+  description: 'Pomodoro, tarefas e floresta.',
   hue: { light: '194 70 42', dark: '243 139 109' },
 } satisfies ToolManifest

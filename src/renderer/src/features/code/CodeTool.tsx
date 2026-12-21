@@ -26,6 +26,7 @@ import { JsonStructure } from './components/JsonStructure'
 import { JsonTree } from './components/JsonTree'
 import { LanguageSelect } from './components/LanguageSelect'
 import { UtilitiesView } from './components/UtilitiesView'
+import { SnippetsPanel } from './snippets/SnippetsPanel'
 import { parseJsonLoose, removeNulls, sortKeys, toCsv, toYaml, type Json } from '@/lib/json-tools'
 import {
   detectLanguage,
@@ -36,7 +37,14 @@ import {
   minifyCode,
 } from '@/lib/langkit/langkit'
 
-type Tab = 'editor' | 'compare' | 'utils'
+type Tab = 'editor' | 'compare' | 'utils' | 'snippets'
+
+const TAB_LABEL: Record<Tab, string> = {
+  editor: 'Editor',
+  compare: 'Comparar',
+  utils: 'Utilitários',
+  snippets: 'Snippets',
+}
 type Side = 'tree' | 'structure'
 
 const AREA = 'codigo'
@@ -239,7 +247,7 @@ export function CodeTool() {
         title="Código"
         context={
           tab !== 'editor' ? (
-            <span className="text-ink-muted">{tab === 'compare' ? 'Comparar' : 'Utilitários'}</span>
+            <span className="text-ink-muted">{TAB_LABEL[tab]}</span>
           ) : (
             <>
               <span className="flex min-w-0 items-center gap-1.5 text-[13px]">
@@ -276,10 +284,15 @@ export function CodeTool() {
           { id: 'editor', label: 'Editor' },
           { id: 'compare', label: 'Comparar' },
           { id: 'utils', label: 'Utilitários' },
+          { id: 'snippets', label: 'Snippets' },
         ]}
       />
       {tab === 'utils' ? (
         <UtilitiesView />
+      ) : tab === 'snippets' ? (
+        <div className="min-h-0 flex-1 overflow-y-auto p-6">
+          <SnippetsPanel />
+        </div>
       ) : (
         <div className="flex min-h-0 flex-1">
           <ResizablePane

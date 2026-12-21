@@ -1,13 +1,5 @@
 import path from 'node:path'
-import {
-  app,
-  globalShortcut,
-  ipcMain,
-  nativeImage,
-  nativeTheme,
-  type BrowserWindow,
-  type Tray,
-} from 'electron'
+import { app, ipcMain, nativeImage, nativeTheme, type BrowserWindow, type Tray } from 'electron'
 import { APP_NAME, canBeWindowIcon, isLogoDataUrl } from '../shared/brand'
 import { IPC, type AppCommand } from '../shared/ipc'
 import { registerAssistantIpc } from './ipc/register-assistant'
@@ -119,11 +111,6 @@ void app.whenReady().then(async () => {
     tray?.setImage(image.resize({ width: 16, height: 16 }))
   })
 
-  globalShortcut.register('CommandOrControl+Shift+F', () => {
-    showWindow()
-    send({ type: 'quick-focus', minutes: 25 })
-  })
-
   app.on('activate', () => {
     if (!mainWindow) mainWindow = createMainWindow(iconPath(), '#111318')
   })
@@ -161,7 +148,6 @@ app.on('before-quit', (event) => {
 app.on('will-quit', () => {
   // Nada iniciado pelos Projetos fica rodando depois de fechar o app.
   runner?.stopAll()
-  globalShortcut.unregisterAll()
   tray?.destroy()
 })
 
