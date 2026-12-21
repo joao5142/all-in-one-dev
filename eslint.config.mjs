@@ -55,6 +55,11 @@ export default tseslint.config(
     files: ['**/*.cjs'],
     languageOptions: { globals: globals.node, sourceType: 'commonjs' },
   },
+  // Scripts de build e de CI (Node, módulos ES).
+  {
+    files: ['scripts/**/*.mjs'],
+    languageOptions: { globals: globals.node },
+  },
   // Testes de ponta a ponta: Node que abre o app e roda trechos dentro da janela (page.evaluate).
   {
     files: ['e2e/**/*.cjs', 'scripts/screenshots.cjs'],

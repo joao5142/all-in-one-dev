@@ -83,7 +83,7 @@ jobs:
 
       - run: npm ci
       - name: Vulnerabilidades nas dependências
-        run: npm audit --audit-level=moderate
+        run: npm run audit
       - name: Build
         run: npm run build
 
