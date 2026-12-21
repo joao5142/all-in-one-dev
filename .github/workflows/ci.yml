@@ -34,7 +34,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Vulnerabilidades nas dependências
-        run: npm audit --audit-level=moderate
+        run: npm run audit
       - name: Tipos + lint + testes de unidade
         run: npm run check
       - name: Formatação
