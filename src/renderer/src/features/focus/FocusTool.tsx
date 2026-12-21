@@ -11,19 +11,32 @@ import { Tabs } from '@/components/ui/Tabs'
 import { openSettings } from '@/app/settings-nav'
 import { useTimer } from './stores/timer-store'
 import { ForestPanel } from './components/ForestPanel'
-import { SnippetsPanel } from './components/SnippetsPanel'
 import { TaskList } from './components/TaskList'
 import { TimerPanel } from './components/TimerPanel'
 
-type Tab = 'timer' | 'snippets' | 'floresta'
+type Tab = 'timer' | 'floresta'
 
-/** Foco: timer e números do dia no centro, tarefas ao lado. Os ajustes do timer ficam em Ajustes. */
+/**
+ * Foco: timer e números do dia no centro, tarefas ao lado. Os ajustes do timer ficam em Ajustes.
+ * Ctrl+Shift+F começa, pausa ou retoma o foco, só com esta tela aberta (não é mais um atalho global).
+ */
 export function FocusTool() {
   const [tab, setTab] = useState<Tab>('timer')
   const mode = useTimer((s) => s.mode)
   const showTasks = usePaneVisible('focus.tasks')
   const isActive = useNav((s) => s.tool === 'focus')
   useHotkey('b', () => useLayout.getState().toggleHidden('focus.tasks'), isActive && tab === 'timer', true)
+  useHotkey(
+    'f',
+    () => {
+      const timer = useTimer.getState()
+      if (timer.status === 'idle') timer.start()
+      else if (timer.status === 'running') timer.pause()
+      else timer.resume()
+    },
+    isActive,
+    true,
+  )
   return (
     <div className="flex h-full flex-col">
       <PageHeader
@@ -54,7 +67,6 @@ export function FocusTool() {
         onChange={setTab}
         items={[
           { id: 'timer', label: 'Timer' },
-          { id: 'snippets', label: 'Snippets' },
           { id: 'floresta', label: 'Floresta' },
         ]}
       />
@@ -77,11 +89,6 @@ export function FocusTool() {
                 <TaskList editable />
               </ResizablePane>
             )}
-          </div>
-        )}
-        {tab === 'snippets' && (
-          <div className="p-6">
-            <SnippetsPanel />
           </div>
         )}
         {tab === 'floresta' && (

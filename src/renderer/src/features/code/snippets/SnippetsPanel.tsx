@@ -7,7 +7,7 @@ import { Modal } from '@/components/ui/Modal'
 import { copyText } from '@/lib/clipboard'
 import { cn } from '@/lib/cn'
 import { matches } from '@/lib/search'
-import { useAllSnippets, useSnippets, type Snippet } from '../stores/snippets-store'
+import { useAllSnippets, useSnippets, type Snippet } from './snippets-store'
 
 export function SnippetsPanel() {
   const all = useAllSnippets()

@@ -24,16 +24,16 @@ Cada tela aparece nos dois temas: primeiro o escuro (Grafite), logo abaixo o cla
 | **Notas**      | `Ctrl+4` | Notas em Markdown, texto ou código, com pastas, tags, busca e prévia                     |
 | **Wiki**       | `Ctrl+8` | Cofres do Obsidian: `[[links]]`, imagens, Mermaid, índice e "Citada em"                  |
 | **Docs**       | `Ctrl+9` | Documentos técnicos com modelo (ADR, RFC, postmortem, runbook…) e PDF                    |
-| **Foco**       | `Ctrl+5` | Pomodoro, foco em tela cheia, tarefas, snippets e sequência de dias                      |
+| **Foco**       | `Ctrl+5` | Pomodoro, foco em tela cheia, tarefas e sequência de dias                                |
 | **Propostas**  | menu     | Orçamentos por hora, valor fixo ou etapa, com PDF e situação                             |
 | **Projetos**   | menu     | Estado do git de todos os repositórios e comandos em um clique                           |
 | **HTTP**       | menu     | Requisições em arquivos `.http`, ambientes e segredos lidos do `.env`                    |
 | **SQL**        | menu     | Cliente MySQL, PostgreSQL e SQLite com travas para produção e um agente de IA só leitura |
-| **Código**     | `Ctrl+1` | Formatar, validar e comparar JSON, SQL, JS/TS, HTML, XML, CSS, YAML e Markdown           |
+| **Código**     | `Ctrl+1` | Formatar, validar e comparar JSON, SQL, JS/TS, HTML, XML, CSS, YAML e Markdown; snippets |
 | **XML**        | `Ctrl+2` | Árvore, XPath, resumo, conversão para JSON e validação (inclui o padrão TISS)            |
 | **Diagramas**  | `Ctrl+3` | Diagrama de banco a partir de SQL/DBML e diagramas Mermaid                               |
 
-E ainda: paleta de comandos (`Ctrl+K`), Ajustes (`Ctrl+,`), três temas (Grafite, Papel e Meia-noite), ícone na bandeja, atalho global para começar um foco (`Ctrl+Shift+F`) e backup automático.
+E ainda: paleta de comandos (`Ctrl+K`), Ajustes (`Ctrl+,`), três temas (Grafite, Papel e Meia-noite), ícone na bandeja (com foco rápido de 15, 25 ou 50 min) e backup automático.
 
 ### Horas
 
@@ -86,7 +86,7 @@ Detalhes e as regras de alcance em [docs/ASSISTENTE.md](docs/ASSISTENTE.md).
 
 ![Foco, tema claro (Papel)](docs/screenshots/claro/07-foco.png)
 
-Pomodoro com pausas curtas e longas, foco em tela cheia, tarefas com prioridade e `#tags`, snippets para copiar rápido, uma árvore que cresce a cada sessão e a sequência de dias. Ao terminar um foco, um aviso oferece lançar o tempo nas Horas (com a tarefa como título); nada é lançado sem você clicar.
+Pomodoro com pausas curtas e longas, foco em tela cheia, tarefas com prioridade e `#tags`, uma árvore que cresce a cada sessão e a sequência de dias. Ao terminar um foco, um aviso oferece lançar o tempo nas Horas (com a tarefa como título); nada é lançado sem você clicar.
 
 ### Propostas
 
@@ -150,7 +150,7 @@ Detalhes em [docs/SQL.md](docs/SQL.md).
 
 ![Diagramas, tema claro (Papel)](docs/screenshots/claro/14-diagramas.png)
 
-- **Código:** formatar, minificar, validar e comparar. Para JSON: árvore, estrutura, geração de TypeScript e JSON Schema, conversão para YAML/CSV. Também traz utilitários: gerador de senha, JWT, Base64, URL, UUID, regex, cron, hash, timestamp e comparar `.env`.
+- **Código:** formatar, minificar, validar e comparar. Para JSON: árvore, estrutura, geração de TypeScript e JSON Schema, conversão para YAML/CSV. Também traz utilitários: gerador de senha, JWT, Base64, URL, UUID, regex, cron, hash, timestamp e comparar `.env`. Na aba Snippets ficam comandos de git, regex e outros trechos prontos para copiar, junto com os seus.
 - **XML:** qualquer XML, com árvore marcando erros, código fonte, XPath, resumo e conversão para JSON. Arquivos TISS (padrão da saúde suplementar no Brasil) são reconhecidos sozinhos e validados com as regras TISS e regras próprias em JSON.
 - **Diagramas:** tabelas e relações a partir de SQL ou DBML, com organização automática e exportação. A aba Mermaid faz sequência, fluxograma, classes, estados, ER, Gantt e mapa mental.
 

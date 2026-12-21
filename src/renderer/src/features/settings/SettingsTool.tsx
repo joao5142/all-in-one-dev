@@ -331,7 +331,7 @@ function Shortcuts() {
   const rows: Array<[string, string]> = [
     ...TOOLS.filter((t) => t.shortcut).map((t): [string, string] => [t.label, t.shortcut]),
     ['Buscar ou ir para', 'Ctrl+K'],
-    ['Foco rápido (de qualquer lugar)', 'Ctrl+Shift+F'],
+    ['Começar ou pausar o foco (na tela Foco)', 'Ctrl+Shift+F'],
   ]
   return (
     <ul className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-x-8">

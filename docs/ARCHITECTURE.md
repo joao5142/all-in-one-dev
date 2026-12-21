@@ -137,7 +137,8 @@ A tela principal (`<Nome>Tool.tsx`) só monta as partes; painéis e diálogos fi
 - `lib/json-tools.ts`: funções puras do `renderer.js` do Visualizador de JSON, reescritas em TypeScript.
 - `features/xml/lib/xml.ts`: `validators.js` e `xml-parser.js` do Visualizador XML em TypeScript.
 - `features/diagrams/`: o SqlDraw quase inteiro, com tema escuro, salvamento na biblioteca e diálogos do app.
-- `features/focus/`: Pomodoro, tarefas, snippets (`data/snippets.json`), floresta e ajustes do Dev Work Focus, reescritos como componentes.
+- `features/focus/`: Pomodoro, tarefas, floresta e ajustes do Dev Work Focus, reescritos como componentes. `Ctrl+Shift+F` começa, pausa ou retoma o foco só com a tela Foco aberta (o app não registra atalhos globais).
+- `features/code/snippets/`: os snippets (`snippets.json` com os embutidos), na aba Snippets do Código; a paleta `Ctrl+K` também copia qualquer um.
 
 ## Limitações conhecidas
 

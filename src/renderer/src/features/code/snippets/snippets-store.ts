@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { uid } from '@/lib/id'
 import { persistStorage } from '@/lib/persist-storage'
-import builtinData from '../data/snippets.json'
+import builtinData from './snippets.json'
 
 export interface Snippet {
   id: string
