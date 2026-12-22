@@ -67,9 +67,10 @@ jobs:
             target: --win
           - os: ubuntu-latest
             target: --linux
-          # Versão fixa em vez de macos-latest: em dez/2026 o macos-latest (macOS 26) ficou sem
-          # máquina livre para a conta (o job nem começava). Trocar quando o 26 estabilizar.
-          - os: macos-15
+          # Mac Intel: em dez/2026 as máquinas Mac com chip Apple do GitHub (macos-latest e
+          # macos-15) ficavam sem vaga e o job era cancelado sem começar. A Intel tem fila
+          # própria e gera os dois instaladores (chip Apple e Intel; ver electron-builder.yml).
+          - os: macos-15-intel
             target: --mac
     steps:
       - uses: actions/checkout@v4
