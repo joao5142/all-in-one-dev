@@ -39,7 +39,7 @@ describe('memória das leituras da conversa', () => {
     )
     const kept = m.recall('a')
     expect(kept.at(-1)?.input).toEqual({ i: 3 })
-    expect(kept.reduce((n, r) => n + r.output.length, 0)).toBeLessThan(81_000)
+    expect(kept.reduce((n, r) => n + r.output.length, 0)).toBeLessThanOrEqual(120_000)
   })
 
   it('volta para a conversa antes da última resposta do assistente', () => {

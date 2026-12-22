@@ -10,8 +10,8 @@ export interface ToolRecord {
   output: string
 }
 
-const MAX_ONE = 40_000
-const MAX_TOTAL = 80_000
+const MAX_ONE = 80_000
+const MAX_TOTAL = 120_000
 const MAX_CHATS = 12
 const TTL_MS = 30 * 60_000
 /** Não valem depois: conversa com a tela, ou dados que a interface muda sem avisar aqui. */
