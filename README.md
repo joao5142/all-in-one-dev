@@ -223,7 +223,7 @@ O instalador é gerado com o [electron-builder](https://www.electron.build). Rod
 
 ```bash
 npm run build:win     # Windows: instalador (.exe) e versão portátil
-npm run build:mac     # macOS: .dmg e .zip
+npm run build:mac     # macOS: .dmg e .zip, para chip Apple e Intel
 npm run build:linux   # Linux: AppImage e .deb
 ```
 
