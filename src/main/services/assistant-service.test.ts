@@ -6,7 +6,13 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { AssistantActivity, AssistantEvent } from '../../shared/assistant'
 import { AssistantSandbox } from './assistant-sandbox'
-import { buildInstructions, createAssistantModel, describeDay, runAssistant } from './assistant-service'
+import {
+  announcesWork,
+  buildInstructions,
+  createAssistantModel,
+  describeDay,
+  runAssistant,
+} from './assistant-service'
 import { createAssistantTools } from './assistant-tools'
 import { HoursService } from './hours-service'
 import { ProposalRegistry } from './assistant-proposals'
@@ -292,6 +298,32 @@ describe('assistente (SDK da Vercel + OpenRouter) contra um modelo de mentira', 
     })
     expect(requests).toHaveLength(1)
     expect(last).toMatchObject({ type: 'done' })
+  })
+
+  it('anunciou "vou buscar, aguarde" e parou: o app dá uma segunda volta obrigando a ferramenta', async () => {
+    script = [
+      'Ok, entendido. Vou buscar as informações de atividades do projeto. Por favor, aguarde um momento enquanto eu processo essa busca.',
+      [['ler_arquivo', { caminho: 'Notas/guia.md' }]],
+      'A guia pj trata da glosa no demonstrativo.',
+    ]
+    const { events, activities, last } = await ask('o que diz a guia?')
+    expect(requests).toHaveLength(3)
+    expect((requests[0] as { tool_choice?: unknown }).tool_choice).not.toBe('required')
+    expect((requests[1] as { tool_choice?: unknown }).tool_choice).toBe('required')
+    expect(JSON.stringify(requests[1].messages)).toContain('anunciou o que ia fazer')
+    expect(requests[1].messages.some((m) => m.role === 'assistant')).toBe(true)
+    expect(activities.map((a) => a.kind)).toContain('read')
+    const text = events.map((e) => (e.type === 'text' ? e.delta : '')).join('')
+    expect(text).toContain('glosa no demonstrativo')
+    expect(last).toMatchObject({ type: 'done', usage: { inputTokens: 240 } })
+  })
+
+  it('resposta comum sem ferramenta não ganha segunda volta', async () => {
+    script = ['Oi! Em que posso ajudar?', 'não devia chegar aqui']
+    await ask('oi')
+    expect(requests).toHaveLength(1)
+    expect(announcesWork('Vou te explicar: o relatório sai em PDF.')).toBe(false)
+    expect(announcesWork('Vou levantar as horas de dezembro.')).toBe(true)
   })
 
   it('toda chamada leva a política de dados: sem coleta de dados', async () => {
