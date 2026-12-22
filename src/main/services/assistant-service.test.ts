@@ -318,6 +318,16 @@ describe('assistente (SDK da Vercel + OpenRouter) contra um modelo de mentira', 
     expect(last).toMatchObject({ type: 'done', usage: { inputTokens: 240 } })
   })
 
+  it('atividades inventadas sem ferramenta chegam com aviso', async () => {
+    script = [
+      'Encontrei: 14/12: commits sobre "Ajustes na UI do dashboard principal" e "Implementação de testes unitários"; 15/12: commit sobre "Correção de bug de datas no relatório".',
+    ]
+    const { events } = await ask('lista o que fiz no coop')
+    const warnings = events.filter((e) => e.type === 'warning')
+    expect(warnings).toHaveLength(2)
+    expect(events.at(-1)).toMatchObject({ type: 'done' })
+  })
+
   it('resposta comum sem ferramenta não ganha segunda volta', async () => {
     script = ['Oi! Em que posso ajudar?', 'não devia chegar aqui']
     await ask('oi')

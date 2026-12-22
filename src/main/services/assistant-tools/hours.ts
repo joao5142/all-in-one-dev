@@ -45,6 +45,12 @@ export function hoursTools(ctx: ToolContext): ToolSet {
               avisos: r.avisos,
               dias: r.dias,
               total: r.total,
+              ...(r.dias.length === 0
+                ? {
+                    resultado:
+                      'Nada encontrado no período. Diga isso ao usuário e mostre os avisos; não invente atividades. Sugira ligar os repositórios do projeto em Horas → Ajustes do projeto → Fontes do assistente.',
+                  }
+                : {}),
             }
           },
           (r) =>

@@ -8,6 +8,7 @@ import {
   RotateCcw,
   CircleSlash,
   ArrowRight,
+  TriangleAlert,
   X,
 } from 'lucide-react'
 import { collapseGuardrailMarks, type AssistantActivity } from '@shared/assistant'
@@ -88,6 +89,17 @@ export function Message({
           className="[&_h1]:text-base [&_h1]:font-semibold [&_h2]:font-semibold [&_pre]:p-3"
         />
       )}
+      {message.warnings?.map((w) => (
+        <div
+          key={w}
+          role="note"
+          aria-label="Aviso sobre a resposta"
+          className="flex items-start gap-2 rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-xs"
+        >
+          <TriangleAlert size={14} className="mt-px flex-none text-warn" />
+          <span className="min-w-0 flex-1">{w}</span>
+        </div>
+      ))}
       {message.proposals?.map((card) => (
         <ProposalCard key={card.id} chatId={chatId} card={card} last={last} />
       ))}
