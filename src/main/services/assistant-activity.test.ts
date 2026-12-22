@@ -7,6 +7,7 @@ import { AssistantSandbox } from './assistant-sandbox'
 import { createAssistantTools } from './assistant-tools'
 import { ClaudeCodeReader } from './claude-code-reader'
 import { findGitRepos, gitCommitsInSource } from './git-repos'
+import { collectActivity } from './hours-activity'
 import { HoursService } from './hours-service'
 
 /** Cria um repositório com commits de dois autores. */
@@ -154,16 +155,47 @@ describe('levantamento de atividade para as Horas', () => {
     const result = (await execute(
       { projeto: 'acme', desde: '2026-12-01', ate: '2026-12-14' },
       { toolCallId: 't', messages: [] },
-    )) as { dias: Array<{ data: string; commits: string[]; claude: string[] }>; avisos: string[] }
+    )) as { dias: Array<{ data: string; repositorios: unknown[]; claude: string[] }>; avisos: string[] }
 
     expect(result.avisos).toEqual([])
     expect(result.dias).toEqual([
       {
         data: '2026-12-02',
-        commits: ['[api] feat: glosa no demonstrativo'],
+        repositorios: [
+          { repo: 'api', commits: [{ titulo: 'feat: glosa no demonstrativo', arquivos: ['f0.txt'] }] },
+        ],
         claude: ['[api] Ajuste o cálculo da glosa'],
       },
-      { data: '2026-12-04', commits: [], claude: ['[api] Agora os testes'] },
+      { data: '2026-12-04', repositorios: [], claude: ['[api] Agora os testes'] },
     ])
+  })
+
+  it('commit repetido conta uma vez e o corpo entra sem assinaturas', async () => {
+    const repos = path.join(base, 'Repositories')
+    makeRepo(path.join(repos, 'api'), [
+      {
+        date: '2026-12-02',
+        email: 'eu@joao.dev',
+        msg: 'fix: login\n\nCache separado para PF e PJ.\n\nCo-authored-by: X <x@x.dev>',
+      },
+      { date: '2026-12-02', email: 'eu@joao.dev', msg: 'fix: login' },
+      { date: '2026-12-02', email: 'eu@joao.dev', msg: 'feat: relatório' },
+    ])
+    // Clone do mesmo repositório em outra pasta: os mesmos hashes.
+    execFileSync('git', ['clone', '-q', path.join(repos, 'api'), path.join(repos, 'api2')])
+    const hours = new HoursService(() => path.join(base, 'lib'))
+    const project = await hours.saveProject({ name: 'Acme', billing: 'fixed', sources: ['Repositories'] })
+    const r = await collectActivity({
+      project,
+      repos: [{ name: 'Repositories', path: repos }],
+      claudeCode: null,
+      gitIdentities: ['eu@joao.dev'],
+      since: '2026-12-01',
+      until: '2026-12-14',
+    })
+    expect(r.total.commits).toBe(2)
+    const commits = r.dias.flatMap((d) => d.repositorios.flatMap((x) => x.commits))
+    expect(commits.map((c) => c.titulo).sort()).toEqual(['feat: relatório', 'fix: login'])
+    expect(JSON.stringify(r)).not.toContain('Co-authored')
   })
 })

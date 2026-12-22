@@ -21,6 +21,8 @@ import { createAssistantTools } from '../services/assistant-tools'
 import { findGitRepos, gitCommitsInSource } from '../services/git-repos'
 import { ClaudeCodeReader } from '../services/claude-code-reader'
 import { draftHoursUpdate, writeHoursUpdate } from '../services/hours-update'
+import { ToolMemory } from '../services/assistant-memory'
+import { hoursContext } from '../services/assistant-context'
 import type { DayActivity } from '../services/hours-activity'
 import {
   isoOf,
@@ -63,6 +65,7 @@ export function registerAssistantIpc({ getWindow, ctx }: Deps): void {
   const running = new Map<string, AbortController>()
   // Alterações propostas esperando o clique do usuário (só na memória).
   const pending = new ProposalRegistry()
+  const memory = new ToolMemory()
 
   const loadSettings = async (): Promise<AssistantSettings> => {
     if (settings) return settings
@@ -233,6 +236,11 @@ export function registerAssistantIpc({ getWindow, ctx }: Deps): void {
     )
     // Alterar só o que a mensagem do usuário pediu: instrução escondida num arquivo não libera nada.
     const allowed = allowedIntents(clean)
+    // Um projeto com arquivo ruim não pode impedir a conversa: sem a situação, ele usa as ferramentas.
+    const situation = await hoursContext(
+      ctx.hours,
+      readRoots.map((r) => r.name),
+    ).catch(() => '')
     const languageModel = createAssistantModel({ apiKey: env.key, model, baseURL: env.baseURL })
 
     // Não espera terminar: a resposta chega aos poucos pelos eventos.
@@ -280,7 +288,12 @@ export function registerAssistantIpc({ getWindow, ctx }: Deps): void {
           projects: (await ctx.projects.config()).groups.length > 0,
         }),
         intentInstruction(allowed),
-      ].join('\n'),
+        situation,
+      ]
+        .filter(Boolean)
+        .join('\n'),
+      recall: memory.recall(chatId),
+      onRead: (records) => memory.remember(chatId, records),
       signal: controller.signal,
       emit,
     }).finally(() => running.delete(chatId))
@@ -377,8 +390,8 @@ export function registerAssistantIpc({ getWindow, ctx }: Deps): void {
     return { created, errors } satisfies HoursUpdateSaved
   })
 
-  ipcMain.handle(IPC.assistantApply, (_e, id) => pending.apply(id))
-  ipcMain.handle(IPC.assistantUndo, (_e, id) => pending.undo(id))
+  ipcMain.handle(IPC.assistantApply, (_e, id) => pending.apply(id).finally(() => memory.invalidate()))
+  ipcMain.handle(IPC.assistantUndo, (_e, id) => pending.undo(id).finally(() => memory.invalidate()))
   ipcMain.handle(IPC.assistantDiscard, (_e, id) => pending.discard(id))
 
   ipcMain.handle(IPC.assistantStop, (_e, chatId) => {

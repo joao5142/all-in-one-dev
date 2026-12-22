@@ -22,7 +22,7 @@ export function hoursTools(ctx: ToolContext): ToolSet {
   return {
     horas_levantar_atividade: tool({
       description:
-        'Horas: levanta, dia a dia, o que o usuário fez num projeto num período: os commits dele nos repositórios ligados ao projeto e os pedidos que fez ao Claude Code nessas pastas. Use PRIMEIRO para montar os lançamentos do mês; uma chamada cobre o período todo.',
+        'Horas: levanta, dia a dia, o que o usuário fez num projeto num período: os commits dele nos repositórios ligados ao projeto (por repositório, com título, detalhe e arquivos alterados) e os pedidos que fez ao Claude Code nessas pastas. Use PRIMEIRO para montar os lançamentos do mês; uma chamada cobre o período todo.',
       inputSchema: z.object({ projeto: horasFields.projeto, ...periodo }),
       execute: ({ projeto, desde, ate }) =>
         run(
@@ -43,7 +43,7 @@ export function hoursTools(ctx: ToolContext): ToolSet {
               periodo: `${desde} a ${ate}`,
               fontes: r.fontes,
               avisos: r.avisos,
-              dias: r.dias,
+              dias: r.dias.map(({ data, repositorios, claude }) => ({ data, repositorios, claude })),
               total: r.total,
               ...(r.dias.length === 0
                 ? {
@@ -54,7 +54,7 @@ export function hoursTools(ctx: ToolContext): ToolSet {
             }
           },
           (r) =>
-            `${r.dias.length} dias com atividade · ${r.total.commits} commits · ${r.total.sessoes_claude_code} sessões`,
+            `${r.dias.length} ${r.dias.length === 1 ? 'dia' : 'dias'} com atividade · ${r.total.commits} commits · ${r.total.sessoes_claude_code} sessões`,
         ),
     }),
     horas_dias_sem_lancamento: tool({

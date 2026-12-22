@@ -18,7 +18,7 @@ import type { ClaudeCodeReader } from './claude-code-reader'
 export type DraftCore = Omit<HoursUpdateDraft, 'token' | 'canWrite'>
 
 /** Último dia já coberto por algum lançamento do projeto e o dia típico de trabalho. */
-async function projectHistory(
+export async function projectHistory(
   hours: HoursService,
   project: HoursProject,
 ): Promise<{ last: string | null; typical: number }> {
@@ -134,7 +134,12 @@ export async function writeHoursUpdate(options: {
     projeto: clip(redactSecrets(options.projectName).text, 80),
     dias: options.activity.map((d) => ({
       data: d.data,
-      commits: sanitize(d.commits),
+      repositorios: d.repositorios.map((r) => ({
+        repo: r.repo,
+        commits: r.commits
+          .slice(0, 40)
+          .map((c) => clip(redactSecrets([c.titulo, c.detalhe].filter(Boolean).join(' — ')).text, 320)),
+      })),
       pedidos_ao_claude_code: sanitize(d.claude, 12),
     })),
   }
