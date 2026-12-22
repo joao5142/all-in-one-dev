@@ -5,7 +5,16 @@ import { toast } from '@/lib/toast'
 import { api } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { uid } from '@/lib/id'
-import { applyEvent, endsReply, newMessage, toTurns, updateLast, type ChatMessage } from '@/lib/chat'
+import {
+  applyEvent,
+  endsReply,
+  newMessage,
+  toTurns,
+  updateLast,
+  type ChatMessage,
+  type ProposalCardState,
+} from '@/lib/chat'
+import { applyLocal } from './proposal-actions'
 import { persistStorage } from '@/lib/persist-storage'
 
 export type { ChatMessage } from '@/lib/chat'
@@ -23,6 +32,8 @@ interface AssistantState {
   currentId: string | null
   /** Conversa que está recebendo resposta agora. */
   busyId: string | null
+  /** Modelos já escolhidos (os mais recentes primeiro), para o menu do cabeçalho. */
+  recentModels: string[]
   loadStatus: () => Promise<void>
   saveSettings: (
     input: Partial<Pick<AssistantSettings, 'model' | 'deny' | 'claudeCode' | 'gitIdentities'>>,
@@ -42,9 +53,44 @@ interface AssistantState {
   /** Tira a última pergunta e a resposta e devolve a pergunta para a caixa, para editar. */
   editLast: () => void
   stop: () => void
+  /** Clique no botão do cartão: o app executa a alteração proposta. */
+  applyProposal: (chatId: string, proposalId: string) => Promise<void>
+  undoProposal: (chatId: string, proposalId: string) => Promise<void>
+  cancelProposal: (chatId: string, proposalId: string) => void
+  /** Responde uma pergunta com opções (o botão manda a opção como mensagem). */
+  answer: (chatId: string, option: string) => Promise<void>
 }
 
+/** Como desfazer o que foi aplicado nesta sessão (some ao reiniciar o app). */
+const localUndo = new Map<string, () => string>()
+
 const MAX_CHATS = 40
+
+/** Muda um cartão de proposta, em qualquer mensagem da conversa. */
+const updateProposal = (
+  chats: Chat[],
+  chatId: string,
+  proposalId: string,
+  change: (p: ProposalCardState) => ProposalCardState,
+): Chat[] =>
+  chats.map((c) =>
+    c.id !== chatId
+      ? c
+      : {
+          ...c,
+          messages: c.messages.map((m) =>
+            m.proposals?.some((p) => p.id === proposalId)
+              ? { ...m, proposals: m.proposals.map((p) => (p.id === proposalId ? change(p) : p)) }
+              : m,
+          ),
+        },
+  )
+
+const findProposal = (chats: Chat[], chatId: string, proposalId: string): ProposalCardState | undefined =>
+  chats
+    .find((c) => c.id === chatId)
+    ?.messages.flatMap((m) => m.proposals ?? [])
+    .find((p) => p.id === proposalId)
 
 const updateChat = (chats: Chat[], id: string, change: (chat: Chat) => Chat): Chat[] =>
   chats.map((c) => (c.id === id ? change(c) : c))
@@ -69,6 +115,7 @@ export const useAssistant = create<AssistantState>()(
       chats: [],
       currentId: null,
       busyId: null,
+      recentModels: [],
 
       loadStatus: async () => {
         try {
@@ -80,6 +127,10 @@ export const useAssistant = create<AssistantState>()(
       saveSettings: async (input) => {
         try {
           set({ status: await api.assistant.saveSettings(input) })
+          if (input.model)
+            set({
+              recentModels: [input.model, ...get().recentModels.filter((m) => m !== input.model)].slice(0, 5),
+            })
         } catch (err) {
           toast.error(errorMessage(err))
         }
@@ -186,12 +237,84 @@ export const useAssistant = create<AssistantState>()(
         const { busyId } = get()
         if (busyId) void api.assistant.stop(busyId)
       },
+
+      applyProposal: async (chatId, proposalId) => {
+        const card = findProposal(get().chats, chatId, proposalId)
+        if (!card || (card.status !== 'pending' && card.status !== 'error')) return
+        const patch = (change: Partial<ProposalCardState>) =>
+          set({ chats: updateProposal(get().chats, chatId, proposalId, (p) => ({ ...p, ...change })) })
+        patch({ status: 'busy' })
+        try {
+          if (card.local) {
+            const done = applyLocal(card.local)
+            if (done.undo) localUndo.set(proposalId, done.undo)
+            patch({
+              status: 'applied',
+              result: done.summary,
+              canUndo: !!done.undo,
+              createdId: done.createdId,
+            })
+          } else {
+            const done = await api.assistant.apply(proposalId)
+            patch({
+              status: 'applied',
+              result: done.summary,
+              canUndo: done.canUndo,
+              ...(done.open ? { open: done.open } : {}),
+            })
+          }
+        } catch (err) {
+          patch({ status: 'error', result: errorMessage(err) })
+        }
+      },
+      undoProposal: async (chatId, proposalId) => {
+        const card = findProposal(get().chats, chatId, proposalId)
+        if (!card || card.status !== 'applied') return
+        try {
+          let message: string
+          if (card.local) {
+            const undo = localUndo.get(proposalId)
+            if (!undo) throw new Error('Não dá mais para desfazer (o app foi reiniciado).')
+            message = undo()
+            localUndo.delete(proposalId)
+          } else {
+            message = await api.assistant.undo(proposalId)
+          }
+          set({
+            chats: updateProposal(get().chats, chatId, proposalId, (p) => ({
+              ...p,
+              status: 'undone',
+              result: message,
+              canUndo: false,
+            })),
+          })
+        } catch (err) {
+          toast.error(errorMessage(err))
+        }
+      },
+      cancelProposal: (chatId, proposalId) => {
+        void api.assistant.discard(proposalId).catch(() => undefined)
+        set({ chats: updateProposal(get().chats, chatId, proposalId, (p) => ({ ...p, status: 'canceled' })) })
+      },
+      answer: async (chatId, option) => {
+        set({
+          chats: updateChat(get().chats, chatId, (c) => ({
+            ...c,
+            messages: c.messages.map((m) =>
+              m.question && !m.question.answered
+                ? { ...m, question: { ...m.question, answered: option } }
+                : m,
+            ),
+          })),
+        })
+        await get().send(option)
+      },
     }),
     {
       name: 'assistant-chats',
       storage: persistStorage,
       version: 1,
-      partialize: (s) => ({ chats: s.chats, currentId: s.currentId }),
+      partialize: (s) => ({ chats: s.chats, currentId: s.currentId, recentModels: s.recentModels }),
     },
   ),
 )

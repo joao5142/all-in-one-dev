@@ -21,6 +21,11 @@ export const TOOL_INTENT: Record<string, Intent> = {
   mover: 'move',
   apagar: 'delete',
   horas_excluir: 'delete',
+  snippets_criar: 'create',
+  snippets_editar: 'edit',
+  snippets_apagar: 'delete',
+  tarefas_criar: 'create',
+  tarefas_concluir: 'edit',
 }
 
 export const INTENT_LABEL: Record<Intent, string> = {

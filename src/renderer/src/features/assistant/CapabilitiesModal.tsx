@@ -12,6 +12,7 @@ import {
   Sparkles,
   TerminalSquare,
   type LucideIcon,
+  Braces,
 } from 'lucide-react'
 import {
   CAPABILITY_GROUPS,
@@ -37,6 +38,7 @@ const LOOK: Record<string, { icon: LucideIcon; hue: string }> = {
   projetos: { icon: GitBranch, hue: 'projects' },
   repos: { icon: Code2, hue: 'code' },
   'claude-code': { icon: TerminalSquare, hue: 'assistant' },
+  'snippets-tarefas': { icon: Braces, hue: 'focus' },
 }
 const hueStyle = (hue: string): CSSProperties => ({ '--hue': `var(--hue-${hue})` }) as CSSProperties
 

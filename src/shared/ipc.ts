@@ -20,7 +20,14 @@ import type {
   SqlHistoryEntry,
   SqlResult,
 } from './sql'
-import type { AssistantEvent, AssistantSettings, AssistantStatus, ChatTurn, GitAuthor } from './assistant'
+import type {
+  ApplyResult,
+  AssistantEvent,
+  AssistantSettings,
+  AssistantStatus,
+  ChatTurn,
+  GitAuthor,
+} from './assistant'
 import type {
   EntryInput,
   HoursBranding,
@@ -31,6 +38,12 @@ import type {
   MonthInfo,
   ProjectInput,
 } from './hours'
+import type {
+  HoursUpdateDraft,
+  HoursUpdateSaveItem,
+  HoursUpdateSaved,
+  HoursUpdateWritten,
+} from './hours-update'
 import type { DocPdfInput, LegacyImportResult } from './docs'
 import type { CustomCommand, ProjectsConfig, RepoStatus, RunEvent, RunInfo } from './projects'
 import type { Proposal, ProposalsFile } from './proposals'
@@ -72,6 +85,9 @@ export const IPC = {
   hoursReportReady: 'hours:report-ready',
   hoursMcpInfo: 'hours:mcp-info',
   hoursReveal: 'hours:reveal',
+  hoursUpdateDraft: 'hours:update-draft',
+  hoursUpdateWrite: 'hours:update-write',
+  hoursUpdateSave: 'hours:update-save',
   hoursChanged: 'hours:changed',
 
   assistantStatus: 'assistant:status',
@@ -83,6 +99,9 @@ export const IPC = {
   assistantStop: 'assistant:stop',
   assistantGitAuthors: 'assistant:git-authors',
   assistantEvent: 'assistant:event',
+  assistantApply: 'assistant:apply',
+  assistantUndo: 'assistant:undo',
+  assistantDiscard: 'assistant:discard',
 
   docsExportPdf: 'docs:export-pdf',
   docsImportLegacy: 'docs:import-legacy',
@@ -247,6 +266,12 @@ export interface DevSuiteApi {
     mcpInfo(): Promise<McpInfo>
     /** Abre a pasta das Horas (ou a do projeto) no gerenciador de arquivos. */
     reveal(projectId?: string): Promise<void>
+    /** Atualizar horas: levanta os dias desde o último lançamento (só lê). */
+    updateDraft(projectId: string): Promise<HoursUpdateDraft>
+    /** O assistente escreve títulos e descrições do levantamento (sem ferramentas). */
+    updateWrite(token: string): Promise<HoursUpdateWritten>
+    /** Grava os dias revisados pelo usuário. */
+    updateSave(token: string, items: HoursUpdateSaveItem[]): Promise<HoursUpdateSaved>
     /** Dispara quando os arquivos mudam por fora (Claude via MCP, edição manual). */
     onChanged(listener: () => void): () => void
   }
@@ -267,6 +292,12 @@ export interface DevSuiteApi {
     send(chatId: string, turns: ChatTurn[]): Promise<void>
     stop(chatId: string): Promise<void>
     onEvent(listener: (payload: { chatId: string; event: AssistantEvent }) => void): () => void
+    /** Aplica uma alteração proposta (o clique no botão do cartão). */
+    apply(proposalId: string): Promise<ApplyResult>
+    /** Desfaz uma alteração aplicada; devolve uma frase do que voltou. */
+    undo(proposalId: string): Promise<string>
+    /** Descarta uma proposta (Cancelar). */
+    discard(proposalId: string): Promise<void>
   }
   docs: {
     /** Gera o PDF do documento e pergunta onde salvar. Devolve o caminho ou `null` se cancelado. */

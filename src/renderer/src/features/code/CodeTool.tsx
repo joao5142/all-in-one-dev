@@ -27,6 +27,7 @@ import { JsonTree } from './components/JsonTree'
 import { LanguageSelect } from './components/LanguageSelect'
 import { UtilitiesView } from './components/UtilitiesView'
 import { SnippetsPanel } from './snippets/SnippetsPanel'
+import { useCodeTab, type CodeTab } from './code-tab'
 import { parseJsonLoose, removeNulls, sortKeys, toCsv, toYaml, type Json } from '@/lib/json-tools'
 import {
   detectLanguage,
@@ -37,7 +38,7 @@ import {
   minifyCode,
 } from '@/lib/langkit/langkit'
 
-type Tab = 'editor' | 'compare' | 'utils' | 'snippets'
+type Tab = CodeTab
 
 const TAB_LABEL: Record<Tab, string> = {
   editor: 'Editor',
@@ -51,7 +52,7 @@ const AREA = 'codigo'
 
 export function CodeTool() {
   const active = useNav((s) => s.tool) === 'code'
-  const [tab, setTab] = useState<Tab>('editor')
+  const { tab, setTab } = useCodeTab()
   const [side, setSide] = useState<Side>('tree')
   const { path, content, langMode, setContent, setLangMode, loadFile, markSaved, newDraft } = useCode()
   const dirty = useCode(isDirty)

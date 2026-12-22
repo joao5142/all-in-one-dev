@@ -1,5 +1,11 @@
 import { z } from 'zod'
-import type { ActivityKind, AssistantActivity } from '../../../shared/assistant'
+import type {
+  ActivityKind,
+  AssistantActivity,
+  AssistantQuestion,
+  ProposalView,
+} from '../../../shared/assistant'
+import type { Applied } from '../assistant-proposals'
 import type { AssistantSandbox } from '../assistant-sandbox'
 import type { ClaudeCodeReader } from '../claude-code-reader'
 import type { HoursService } from '../hours-service'
@@ -30,6 +36,15 @@ export interface ToolDeps {
   gitIdentities?: string[]
   /** Chamado a cada ação, para a tela mostrar o que foi lido ou alterado. */
   onActivity: (activity: AssistantActivity) => void
+  /**
+   * Guarda uma alteração proposta (que só roda no clique do usuário) e devolve o id.
+   * Sem `apply`, quem aplica é a interface (snippets e tarefas, em `local`).
+   */
+  onProposal?: (view: Omit<ProposalView, 'id'>, apply: (() => Promise<Applied>) | null) => string
+  /** Mostra uma pergunta com opções. */
+  onQuestion?: (question: AssistantQuestion) => void
+  /** Lê os dados do app (snippets, tarefas), que não ficam na biblioteca. */
+  readAppData?: (key: string) => Promise<string | null>
 }
 
 /** Roda a ação, registra o resultado e devolve algo que o modelo entende mesmo em caso de erro. */
@@ -51,6 +66,16 @@ export interface ToolContext {
   gitIdentities: string[]
   onActivity: ToolDeps['onActivity']
   run: RunTool
+  /** Mostra o cartão para o usuário aprovar e devolve o que dizer ao modelo. */
+  propose: (view: Omit<ProposalView, 'id'>, apply: (() => Promise<Applied>) | null) => ProposalReply
+  ask: (text: string, options: string[]) => string
+  readAppData: (key: string) => Promise<string | null>
+}
+
+/** O que o modelo recebe depois de propor: nada mudou ainda. */
+export interface ProposalReply {
+  cartao: string
+  situacao: string
 }
 
 export function createToolContext({
@@ -63,6 +88,9 @@ export function createToolContext({
   proposals = null,
   projects = null,
   today = isoDay(new Date()),
+  onProposal,
+  onQuestion,
+  readAppData = () => Promise.resolve(null),
 }: ToolDeps): ToolContext {
   let seq = 0
   /** Roda a ação, registra o resultado e devolve algo que o modelo entende mesmo em caso de erro. */
@@ -88,7 +116,34 @@ export function createToolContext({
       return { erro: message }
     }
   }
-  return { sandbox, hours, onActivity, repos, claudeCode, gitIdentities, proposals, projects, today, run }
+  const propose: ToolContext['propose'] = (view, apply) => {
+    if (!onProposal) throw new Error('Alterações não estão disponíveis aqui.')
+    onProposal(view, apply)
+    return {
+      cartao: `${view.title}${view.subtitle ? ` · ${view.subtitle}` : ''}`,
+      situacao: `Mostrado ao usuário com o botão "${view.action}". NADA foi alterado ainda: só muda se ele clicar. Diga em uma frase o que você propôs; não diga que gravou.`,
+    }
+  }
+  const ask: ToolContext['ask'] = (text, options) => {
+    if (!onQuestion) throw new Error('Perguntas não estão disponíveis aqui.')
+    onQuestion({ id: `q${Date.now().toString(36)}${seq++}`, text, options })
+    return 'A pergunta apareceu para o usuário com um botão por opção. Termine a resposta agora, sem repetir a pergunta.'
+  }
+  return {
+    sandbox,
+    hours,
+    onActivity,
+    repos,
+    claudeCode,
+    gitIdentities,
+    proposals,
+    projects,
+    today,
+    run,
+    propose,
+    ask,
+    readAppData,
+  }
 }
 
 export const kb = (bytes: number): string =>

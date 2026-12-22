@@ -1,6 +1,7 @@
 import { allowedIntents, gateTools, intentInstruction } from '../../shared/assistant-intent'
 import { existsSync, promises as fs } from 'node:fs'
 import path from 'node:path'
+import crypto from 'node:crypto'
 import { app, dialog, ipcMain, shell, type BrowserWindow } from 'electron'
 import {
   cleanIdentities,
@@ -15,9 +16,18 @@ import { IPC } from '../../shared/ipc'
 import type { AppContext } from '../app-context'
 import { AssistantSandbox } from '../services/assistant-sandbox'
 import { buildInstructions, createAssistantModel, runAssistant } from '../services/assistant-service'
+import { ProposalRegistry } from '../services/assistant-proposals'
 import { createAssistantTools } from '../services/assistant-tools'
 import { findGitRepos, gitCommitsInSource } from '../services/git-repos'
 import { ClaudeCodeReader } from '../services/claude-code-reader'
+import { draftHoursUpdate, writeHoursUpdate } from '../services/hours-update'
+import type { DayActivity } from '../services/hours-activity'
+import {
+  isoOf,
+  type HoursUpdateDraft,
+  type HoursUpdateSaveItem,
+  type HoursUpdateSaved,
+} from '../../shared/hours-update'
 import { envFiles, openRouterEnv } from '../services/app-env'
 import { AREA_FOLDER } from '../../shared/library'
 
@@ -51,6 +61,8 @@ OPENROUTER_API_KEY=
 export function registerAssistantIpc({ getWindow, ctx }: Deps): void {
   let settings: AssistantSettings | null = null
   const running = new Map<string, AbortController>()
+  // Alterações propostas esperando o clique do usuário (só na memória).
+  const pending = new ProposalRegistry()
 
   const loadSettings = async (): Promise<AssistantSettings> => {
     if (settings) return settings
@@ -247,6 +259,17 @@ export function registerAssistantIpc({ getWindow, ctx }: Deps): void {
           claudeCode: claudeCode && dir ? new ClaudeCodeReader(dir) : null,
           gitIdentities,
           onActivity: (activity) => emit({ type: 'activity', activity }),
+          onProposal: (view, apply) => {
+            // Mudanças da interface (snippets, tarefas) a própria interface aplica; o id serve só ao cartão.
+            const id = pending.add(
+              chatId,
+              apply ?? (() => Promise.reject(new Error('Aplicado pela interface.'))),
+            )
+            emit({ type: 'proposal', proposal: { ...view, id } })
+            return id
+          },
+          onQuestion: (question) => emit({ type: 'question', question }),
+          readAppData: (key) => ctx.kv.get(key),
         }),
         allowed,
       ),
@@ -262,6 +285,101 @@ export function registerAssistantIpc({ getWindow, ctx }: Deps): void {
       emit,
     }).finally(() => running.delete(chatId))
   })
+
+  // ── Atualizar horas (guiado) ─────────────────────────────────────────────
+  // O levantamento fica aqui: o renderer só recebe um token e nunca escolhe o que vai ao modelo.
+  const updates = new Map<
+    string,
+    { projectId: string; projectName: string; activity: DayActivity[]; dates: Set<string>; written: boolean }
+  >()
+  ipcMain.handle(IPC.hoursUpdateDraft, async (_e, projectId) => {
+    if (typeof projectId !== 'string' || !projectId) throw new Error('Projeto inválido.')
+    const project = (await ctx.hours.getConfig()).projects.find((p) => p.id === projectId)
+    if (!project) throw new Error('Projeto não encontrado.')
+    const { readRoots, claudeCode, gitIdentities } = await loadSettings()
+    const dir = claudeDir()
+    const { draft, activity } = await draftHoursUpdate({
+      hours: ctx.hours,
+      project,
+      today: isoOf(new Date()),
+      repos: readRoots,
+      claudeCode: claudeCode && dir ? new ClaudeCodeReader(dir) : null,
+      gitIdentities,
+    })
+    const token = crypto.randomUUID()
+    if (updates.size > 20) updates.delete(updates.keys().next().value as string)
+    updates.set(token, {
+      projectId,
+      projectName: project.name,
+      activity,
+      dates: new Set(draft.days.map((d) => d.date)),
+      written: false,
+    })
+    const env = await readEnv()
+    return { ...draft, token, canWrite: Boolean(env.key) && draft.days.length > 0 } satisfies HoursUpdateDraft
+  })
+  ipcMain.handle(IPC.hoursUpdateWrite, async (_e, token) => {
+    const job = typeof token === 'string' ? updates.get(token) : undefined
+    if (!job) throw new Error('Este levantamento expirou. Abra "Atualizar horas" de novo.')
+    const env = await readEnv()
+    if (!env.key)
+      throw new Error('Defina OPENROUTER_API_KEY no arquivo .env para o assistente escrever os textos.')
+    const model = env.assistantModel ?? (await loadSettings()).model
+    const written = await writeHoursUpdate({
+      model: createAssistantModel({ apiKey: env.key, model, baseURL: env.baseURL }),
+      modelName: model,
+      projectName: job.projectName,
+      activity: job.activity.filter((d) => job.dates.has(d.data)),
+    })
+    job.written = written.days.length > 0
+    return written
+  })
+  ipcMain.handle(IPC.hoursUpdateSave, async (_e, token, items) => {
+    const job = typeof token === 'string' ? updates.get(token) : undefined
+    if (!job) throw new Error('Este levantamento expirou. Abra "Atualizar horas" de novo.')
+    if (!Array.isArray(items) || items.length === 0 || items.length > 62) throw new Error('Nada para gravar.')
+    const author = job.written ? 'assistant' : 'user'
+    const errors: string[] = []
+    let created = 0
+    const taken = new Set<string>()
+    for (const month of new Set(items.map((i) => String(i?.date ?? '').slice(0, 7))))
+      if (/^\d{4}-\d{2}$/.test(month))
+        for (const e of await ctx.hours.getMonth(job.projectId, month)) taken.add(e.date)
+    for (const raw of items as HoursUpdateSaveItem[]) {
+      const date = typeof raw?.date === 'string' ? raw.date : ''
+      if (!job.dates.has(date)) {
+        errors.push(`${date || '?'}: dia fora do levantamento`)
+        continue
+      }
+      if (taken.has(date)) {
+        errors.push(`${date}: já tem lançamento`)
+        continue
+      }
+      try {
+        await ctx.hours.addEntry(
+          job.projectId,
+          {
+            date,
+            kind: 'work',
+            title: typeof raw.title === 'string' ? raw.title : '',
+            details: typeof raw.details === 'string' ? raw.details : '',
+            ...(typeof raw.duration === 'string' && raw.duration.trim() ? { minutes: raw.duration } : {}),
+          },
+          author,
+        )
+        taken.add(date)
+        created++
+      } catch (err) {
+        errors.push(`${date}: ${err instanceof Error ? err.message : String(err)}`)
+      }
+    }
+    if (created > 0) updates.delete(token as string)
+    return { created, errors } satisfies HoursUpdateSaved
+  })
+
+  ipcMain.handle(IPC.assistantApply, (_e, id) => pending.apply(id))
+  ipcMain.handle(IPC.assistantUndo, (_e, id) => pending.undo(id))
+  ipcMain.handle(IPC.assistantDiscard, (_e, id) => pending.discard(id))
 
   ipcMain.handle(IPC.assistantStop, (_e, chatId) => {
     if (typeof chatId === 'string') running.get(chatId)?.abort()

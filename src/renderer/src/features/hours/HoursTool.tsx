@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, ChevronLeft, ChevronRight, FileDown, Plus, Square } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, FileDown, Plus, RefreshCw, Square } from 'lucide-react'
 import {
   budgetStatus,
   type MonthInfo,
@@ -31,6 +31,7 @@ import { EntryTable } from './components/EntryTable'
 import { McpDialog } from './components/McpDialog'
 import { ProjectDialog } from './components/ProjectPanel'
 import { ReportPreview } from './components/ReportPreview'
+import { UpdateHoursDrawer } from './components/UpdateHoursDrawer'
 import { currentProject, useHours, type HoursView } from './hours-store'
 import { createProject } from './hours-ui'
 import { useStopwatch } from './stopwatch-store'
@@ -55,6 +56,11 @@ export function HoursTool() {
   const running = useStopwatch((s) => s.running)
   const { setMonth, setView, selectProject } = useHours.getState()
   const [dialog, setDialog] = useState<Dialog>(null)
+  const [updating, setUpdating] = useState(false)
+  // Abrir um lançamento fecha o "Atualizar horas": os dois usam o mesmo lado da tela.
+  useEffect(() => {
+    if (selectedId) setUpdating(false)
+  }, [selectedId])
   const quickAddRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -127,8 +133,22 @@ export function HoursTool() {
         actions={
           <>
             {running && <StopwatchButton project={project} />}
-            <Button icon={<FileDown size={14} />} onClick={() => setDialog('report')}>
-              Exportar PDF
+            <IconButton
+              label="Exportar PDF"
+              className="h-8 w-8 border border-line bg-surface-2"
+              onClick={() => setDialog('report')}
+            >
+              <FileDown size={14} />
+            </IconButton>
+            <Button
+              icon={<RefreshCw size={14} />}
+              aria-pressed={updating}
+              onClick={() => {
+                useHours.getState().select(null)
+                setUpdating(true)
+              }}
+            >
+              Atualizar horas
             </Button>
             <Button variant="primary" icon={<Plus size={14} />} onClick={newEntry}>
               Novo lançamento
@@ -160,7 +180,15 @@ export function HoursTool() {
             />
           )}
         </div>
-        {selected && <EntryDetail project={project} entry={selected} />}
+        {updating ? (
+          <UpdateHoursDrawer
+            project={project}
+            onClose={() => setUpdating(false)}
+            onSources={() => setDialog('project')}
+          />
+        ) : (
+          selected && <EntryDetail project={project} entry={selected} />
+        )}
       </div>
 
       {dialog === 'report' && (

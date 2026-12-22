@@ -1,14 +1,24 @@
 import { tool, type ToolSet } from 'ai'
 import { z } from 'zod'
-import { BILLING_LABEL, isValidMonth, summarizeMonth, tracksHours } from '../../../shared/hours'
+import {
+  BILLING_LABEL,
+  applyEntryInput,
+  formatDuration,
+  isValidMonth,
+  summarizeMonth,
+  tracksHours,
+  type HoursEntry,
+  type HoursProject,
+} from '../../../shared/hours'
+import { lineDiff, type HoursRow } from '../../../shared/assistant'
 import { entryView, toInput } from '../../../mcp/hours-mcp'
-import { gitCommitsInSource } from '../git-repos'
+import { collectActivity } from '../hours-activity'
 import { monthGaps } from '../../../shared/insights'
 import { horasFields, periodo, type ToolContext } from './context'
 
 /** Horas: levantar atividade, resumo, dias sem lançamento e lançamentos, sempre pelo HoursService. */
 export function hoursTools(ctx: ToolContext): ToolSet {
-  const { hours, repos, claudeCode, gitIdentities, today, run } = ctx
+  const { hours, repos, claudeCode, gitIdentities, today, run, propose } = ctx
   return {
     horas_levantar_atividade: tool({
       description:
@@ -20,61 +30,21 @@ export function hoursTools(ctx: ToolContext): ToolSet {
           `Horas · atividade de ${projeto} · ${desde} a ${ate}`,
           async () => {
             const project = await hours.findProject(projeto)
-            const linked = repos.filter((r) =>
-              project.sources.some((s) => s.toLowerCase() === r.name.toLowerCase()),
-            )
-            const avisos: string[] = []
-            if (linked.length === 0)
-              avisos.push(
-                `O projeto "${project.name}" não tem repositórios ligados (Horas → Ajustes do projeto → Fontes do assistente). Sem eles não há commits; as sessões do Claude Code foram filtradas pelo nome do projeto.`,
-              )
-            const dias: Record<string, { commits: string[]; claude: string[] }> = {}
-            const dia = (d: string) => (dias[d] ??= { commits: [], claude: [] })
-            let totalCommits = 0
-            for (const source of linked) {
-              try {
-                const r = await gitCommitsInSource(source.path, {
-                  since: desde,
-                  until: ate,
-                  identities: gitIdentities,
-                })
-                totalCommits += r.commits.length
-                if (r.commits.length === 0 && r.authors.length > 0)
-                  avisos.push(
-                    `[${source.name}] nenhum commit seu no período (procurado como: ${r.identities.join(', ') || 'nada configurado'}). Autores que aparecem: ${r.authors
-                      .slice(0, 6)
-                      .map((a) => `${a.author} <${a.email}> (${a.commits})`)
-                      .join(
-                        ', ',
-                      )}. Se algum for você, diga ao usuário para adicioná-lo em Ajustes do assistente → Você no git.`,
-                  )
-                for (const c of r.commits) dia(c.date).commits.push(`[${c.repo}] ${c.message.split('\n')[0]}`)
-                if (r.failed.length > 0) avisos.push(`git falhou em: ${r.failed.join(', ')}.`)
-              } catch (err) {
-                avisos.push(`[${source.name}] ${err instanceof Error ? err.message : String(err)}`)
-              }
-            }
-            let sessoes = 0
-            if (claudeCode) {
-              const r = await claudeCode.requestsByDay({
-                since: desde,
-                until: ate,
-                insideAny: linked.map((s) => s.path),
-                nameHint: linked.length === 0 ? project.name : undefined,
-              })
-              sessoes = r.sessions
-              for (const [d, list] of Object.entries(r.days))
-                for (const item of list) dia(d).claude.push(`[${item.pasta}] ${item.pedido}`)
-            } else avisos.push('O histórico do Claude Code está desligado nos Ajustes do assistente.')
+            const r = await collectActivity({
+              project,
+              repos,
+              claudeCode: claudeCode ?? null,
+              gitIdentities,
+              since: desde,
+              until: ate,
+            })
             return {
               projeto: project.name,
               periodo: `${desde} a ${ate}`,
-              fontes: linked.map((s) => s.name),
-              avisos,
-              dias: Object.keys(dias)
-                .sort()
-                .map((d) => ({ data: d, ...dias[d] })),
-              total: { commits: totalCommits, sessoes_claude_code: sessoes },
+              fontes: r.fontes,
+              avisos: r.avisos,
+              dias: r.dias,
+              total: r.total,
             }
           },
           (r) =>
@@ -156,7 +126,8 @@ export function hoursTools(ctx: ToolContext): ToolSet {
         ),
     }),
     horas_adicionar: tool({
-      description: 'Horas: registra o que foi feito em um dia (ou período de férias/folga) de um projeto.',
+      description:
+        'Horas: propõe registrar o que foi feito em um dia (ou período de férias/folga). Vira um cartão que o usuário aprova.',
       inputSchema: z.object({
         projeto: horasFields.projeto,
         data: horasFields.data,
@@ -168,18 +139,15 @@ export function hoursTools(ctx: ToolContext): ToolSet {
       }),
       execute: ({ projeto, ...args }) =>
         run(
-          'hours',
+          'propose',
           `Horas · ${projeto} · ${args.data}`,
-          async () => {
-            const project = await hours.findProject(projeto)
-            return entryView(await hours.addEntry(project.id, toInput(args, project), 'assistant'), project)
-          },
-          () => 'lançamento criado',
+          () => proposeAdd(projeto, [args]),
+          () => 'cartão para aprovar',
         ),
     }),
     horas_adicionar_dias: tool({
       description:
-        'Horas: grava VÁRIOS lançamentos de um projeto numa chamada só (um por dia). Use depois que o usuário confirmar a proposta. Só diga que gravou depois que esta ferramenta voltar sem erro.',
+        'Horas: propõe VÁRIOS lançamentos de um projeto num cartão só (um por dia). O usuário revisa e clica em "Gravar"; nada é gravado antes disso.',
       inputSchema: z.object({
         projeto: horasFields.projeto,
         lancamentos: z
@@ -197,30 +165,15 @@ export function hoursTools(ctx: ToolContext): ToolSet {
       }),
       execute: ({ projeto, lancamentos }) =>
         run(
-          'hours',
+          'propose',
           `Horas · ${projeto} · ${lancamentos.length} ${lancamentos.length === 1 ? 'dia' : 'dias'}`,
-          async () => {
-            const project = await hours.findProject(projeto)
-            const gravados: Array<Record<string, unknown>> = []
-            const erros: string[] = []
-            for (const item of lancamentos) {
-              try {
-                gravados.push(
-                  entryView(await hours.addEntry(project.id, toInput(item, project), 'assistant'), project),
-                )
-              } catch (err) {
-                erros.push(`${item.data}: ${err instanceof Error ? err.message : String(err)}`)
-              }
-            }
-            if (gravados.length === 0) throw new Error(`Nada foi gravado. ${erros.join(' · ')}`)
-            return { projeto: project.name, gravados: gravados.length, erros, lancamentos: gravados }
-          },
-          (r) =>
-            `${r.gravados} ${r.gravados === 1 ? 'lançamento criado' : 'lançamentos criados'}${r.erros.length ? ` · ${r.erros.length} com erro` : ''}`,
+          () => proposeAdd(projeto, lancamentos),
+          () => 'cartão para aprovar',
         ),
     }),
     horas_editar: tool({
-      description: 'Horas: altera um lançamento existente (só os campos enviados). Use o id de horas_resumo.',
+      description:
+        'Horas: propõe alterar um lançamento existente (só os campos enviados). Use o id de horas_resumo. Vira um cartão com o antes e depois.',
       inputSchema: z.object({
         projeto: horasFields.projeto,
         id: z.string(),
@@ -233,33 +186,183 @@ export function hoursTools(ctx: ToolContext): ToolSet {
       }),
       execute: ({ projeto, id, ...args }) =>
         run(
-          'hours',
+          'propose',
           `Horas · ${projeto} · ${id}`,
           async () => {
             const project = await hours.findProject(projeto)
-            return entryView(
-              await hours.updateEntry(project.id, id, toInput(args, project), 'assistant'),
-              project,
+            const current = await findEntry(project.id, id)
+            const input = toInput(args, project)
+            const next = applyEntryInput(input, 'assistant', current)
+            const view = (e: HoursEntry) =>
+              [
+                `${e.date}${e.endDate ? ` a ${e.endDate}` : ''}${tracksHours(project) && e.minutes ? ` · ${formatDuration(e.minutes)}` : ''}`,
+                e.title,
+                e.details,
+              ]
+                .filter(Boolean)
+                .join('\n')
+            return propose(
+              {
+                title: `Editar lançamento · ${project.name}`,
+                subtitle: `${dayLabel(current.date)} · o resto fica igual`,
+                action: 'Aplicar mudanças',
+                preview: {
+                  type: 'diff',
+                  path: `Horas · ${project.name}`,
+                  lines: lineDiff(view(current), view(next)),
+                },
+                open: { type: 'hours' },
+              },
+              async () => {
+                await hours.updateEntry(project.id, id, input, 'assistant')
+                return {
+                  summary: `Lançamento de ${dayLabel(next.date)} alterado em ${project.name}`,
+                  open: { type: 'hours' },
+                  undo: async () => {
+                    await hours.updateEntry(project.id, id, entryFields(current), 'assistant')
+                    return 'O lançamento voltou ao que era'
+                  },
+                }
+              },
             )
           },
-          () => 'lançamento alterado',
+          () => 'cartão para aprovar',
         ),
     }),
     horas_excluir: tool({
       description:
-        'Horas: exclui um lançamento. Só use quando o usuário pedir para apagar aquele lançamento.',
+        'Horas: propõe excluir um lançamento. Só use quando o usuário pedir para apagar aquele lançamento.',
       inputSchema: z.object({ projeto: horasFields.projeto, id: z.string() }),
       execute: ({ projeto, id }) =>
         run(
-          'delete',
+          'propose',
           `Horas · ${projeto} · ${id}`,
           async () => {
             const project = await hours.findProject(projeto)
-            await hours.removeEntry(project.id, id)
-            return { excluido: id }
+            const current = await findEntry(project.id, id)
+            return propose(
+              {
+                title: `Excluir lançamento · ${project.name}`,
+                action: 'Excluir',
+                danger: true,
+                preview: { type: 'hours', rows: [row(current, project)] },
+                open: { type: 'hours' },
+              },
+              async () => {
+                await hours.removeEntry(project.id, id)
+                return {
+                  summary: `Lançamento de ${dayLabel(current.date)} excluído de ${project.name}`,
+                  undo: async () => {
+                    await hours.addEntry(project.id, entryFields(current), current.origin)
+                    return 'O lançamento voltou'
+                  },
+                }
+              },
+            )
           },
-          () => 'lançamento excluído',
+          () => 'cartão para aprovar',
         ),
     }),
+  }
+
+  /** Procura um lançamento pelo id em todos os meses do projeto. */
+  async function findEntry(projectId: string, id: string): Promise<HoursEntry> {
+    for (const { month } of await hours.listMonths(projectId)) {
+      const found = (await hours.getMonth(projectId, month)).find((e) => e.id === id)
+      if (found) return found
+    }
+    throw new Error('Lançamento não encontrado. Use o id que horas_resumo devolve.')
+  }
+
+  /** Confere cada dia (o mesmo leitor da tela) e monta o cartão; grava tudo só no clique. */
+  async function proposeAdd(projeto: string, items: Array<Parameters<typeof toInput>[0]>) {
+    const project = await hours.findProject(projeto)
+    const inputs = items.map((item) => toInput(item, project))
+    const entries = inputs.map((input, i) => {
+      try {
+        return applyEntryInput(input, 'assistant')
+      } catch (err) {
+        throw new Error(`${items[i].data}: ${err instanceof Error ? err.message : String(err)}`, {
+          cause: err,
+        })
+      }
+    })
+    const minutes = entries.reduce((sum, e) => sum + (e.kind === 'work' ? (e.minutes ?? 0) : 0), 0)
+    const n = entries.length
+    const days = `${n} ${n === 1 ? 'dia' : 'dias'}`
+    const first = entries.map((e) => e.date).sort()[0]
+    const last = entries
+      .map((e) => e.endDate ?? e.date)
+      .sort()
+      .at(-1)!
+    return propose(
+      {
+        title: `Lançar nas Horas · ${project.name}`,
+        subtitle: [
+          first === last ? dayLabel(first) : `${dayLabel(first)} a ${dayLabel(last)}`,
+          days,
+          tracksHours(project) && minutes > 0 ? formatDuration(minutes) : '',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        action: n === 1 ? 'Gravar' : `Gravar ${days}`,
+        preview: { type: 'hours', rows: entries.map((e) => row(e, project)) },
+        open: { type: 'hours' },
+      },
+      async () => {
+        const created: string[] = []
+        const errors: string[] = []
+        for (const [i, input] of inputs.entries()) {
+          try {
+            created.push((await hours.addEntry(project.id, input, 'assistant')).id)
+          } catch (err) {
+            errors.push(`${entries[i].date}: ${err instanceof Error ? err.message : String(err)}`)
+          }
+        }
+        if (created.length === 0) throw new Error(`Nada foi gravado. ${errors.join(' · ')}`)
+        return {
+          summary: `${created.length} ${created.length === 1 ? 'lançamento gravado' : 'lançamentos gravados'} em ${project.name}${errors.length ? ` · ${errors.length} com erro: ${errors.join(' · ')}` : ''}`,
+          open: { type: 'hours' },
+          undo: async () => {
+            for (const id of created) await hours.removeEntry(project.id, id).catch(() => undefined)
+            return `${created.length === 1 ? 'Lançamento retirado' : 'Lançamentos retirados'} de ${project.name}`
+          },
+        }
+      },
+    )
+  }
+}
+
+const WEEKDAY = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
+
+/** "2026-12-15" → "ter 15/12". */
+function dayLabel(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number)
+  if (!y || !m || !d) return iso
+  return `${WEEKDAY[new Date(y, m - 1, d).getDay()]} ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}`
+}
+
+const KIND_PT: Record<string, string> = { work: 'trabalho', vacation: 'férias', off: 'folga' }
+
+function row(e: HoursEntry, project: HoursProject): HoursRow {
+  return {
+    data: e.endDate ? `${dayLabel(e.date)} a ${dayLabel(e.endDate)}` : dayLabel(e.date),
+    horas: tracksHours(project) && e.minutes ? formatDuration(e.minutes) : null,
+    titulo: e.title || KIND_PT[e.kind] || '',
+    ...(e.details ? { descricao: e.details } : {}),
+    ...(e.kind !== 'work' ? { tipo: KIND_PT[e.kind] ?? e.kind } : {}),
+  }
+}
+
+/** Os campos de um lançamento no formato de entrada (para desfazer). */
+function entryFields(e: HoursEntry): Record<string, unknown> {
+  return {
+    date: e.date,
+    endDate: e.endDate ?? null,
+    kind: e.kind,
+    title: e.title,
+    details: e.details,
+    minutes: e.minutes,
+    detailsInPdf: e.detailsInPdf,
   }
 }

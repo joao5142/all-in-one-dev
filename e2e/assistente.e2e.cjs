@@ -18,6 +18,11 @@ async function fake(app, page) {
       const lines = Array.from({ length: 40 }, (_, i) => `- Linha ${i + 1} da resposta para "${last}".`)
       if (/dezembro/.test(last))
         lines.unshift('Eu [PERSON_NAME] sua solicitação, mas preciso que você me [PERSON_NAME] um mês.')
+      // o filtro do OpenRouter marcando de novo as próprias marcas, sem espaço (antes gerava barra de rolagem)
+      if (/coopanest/.test(last))
+        lines.unshift(
+          '[R[R[REDACTED]DACT[REDACTED]D]DACT[R[REDACTED]DACT[REDACTED]D]D]o, me [P[R[REDACTED]DACT[REDACTED]D]RSO[R[REDACTED]DACT[REDACTED]D]_[R[REDACTED]DACT[REDACTED]D]AM[R[REDACTED]DACT[REDACTED]D]][P[R[REDACTED]DACT[REDACTED]D]RSO[R[REDACTED]DACT[REDACTED]D]_[R[REDACTED]DACT[REDACTED]D]AM[R[REDACTED]DACT[REDACTED]D]]o que você fez.',
+        )
       const send = (event) => e.sender.send('assistant:event', { chatId, event })
       ;(async () => {
         for (const l of lines) {
@@ -75,6 +80,28 @@ const metrics = (page) =>
     (await page.locator('[role="note"]:has-text("[PERSON_NAME]")').count()) === 1,
   )
   await page.screenshot({ path: OUT + '/1-fim-com-aviso.png' })
+
+  // marcas aninhadas do filtro: viram uma marca só, com aviso, e sem rolagem para o lado
+  await box.fill('atualize as horas do coopanest')
+  await box.press('Enter')
+  await page.waitForTimeout(1600)
+  const lastText = await page.locator('[data-tool="assistant"] .report-md').last().innerText()
+  ok(
+    'marcas aninhadas viram uma só',
+    lastText.startsWith('[REDACTED]o, me [PERSON_NAME][PERSON_NAME]o que'),
+    lastText.slice(0, 60),
+  )
+  ok(
+    'aviso do filtro com [REDACTED]',
+    (await page.locator('[role="note"]:has-text("[REDACTED]")').count()) === 1,
+  )
+  const wide = await page.evaluate(() =>
+    [...document.querySelectorAll('[data-tool="assistant"] .overflow-y-auto')].some(
+      (x) => x.scrollWidth > x.clientWidth + 1,
+    ),
+  )
+  ok('sem rolagem para o lado', !wide)
+  await page.screenshot({ path: OUT + '/1b-marcas-aninhadas.png' })
 
   // sobe para ler durante uma resposta lenta: não pode puxar para baixo
   await app.evaluate(() => {

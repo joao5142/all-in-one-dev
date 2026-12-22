@@ -9,7 +9,7 @@ export function ModelText({ text, className }: { text: string; className?: strin
   return (
     <div
       className={cn(
-        'report-md leading-relaxed *:mb-2 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-surface-1 [&_pre]:font-mono [&_pre]:text-xs',
+        'report-md min-w-0 leading-relaxed [overflow-wrap:anywhere] *:mb-2 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-surface-1 [&_pre]:font-mono [&_pre]:text-xs',
         className,
       )}
       // HTML sanitizado pelo DOMPurify em renderMarkdown.
