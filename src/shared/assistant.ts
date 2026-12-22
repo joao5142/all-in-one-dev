@@ -215,9 +215,42 @@ export function normalizeAssistantSettings(raw: unknown): AssistantSettings {
  * nomes e endereços é feito para inglês e troca palavras comuns em português
  * ("dezembro", "entendo", nomes de cliente), e o modelo deixa de entender a pergunta.
  */
-const GUARDRAIL_MARK = /\[(PERSON_NAME|ADDRESS|EMAIL|PHONE|IP_ADDRESS|SSN|CREDIT_CARD)\]/g
+const GUARDRAIL_NAMES = [
+  'PERSON_NAME',
+  'ADDRESS',
+  'EMAIL',
+  'PHONE',
+  'IP_ADDRESS',
+  'SSN',
+  'CREDIT_CARD',
+  'REDACTED',
+]
+const GUARDRAIL_MARK = new RegExp(`\\[(${GUARDRAIL_NAMES.join('|')})\\]`, 'g')
+
+/**
+ * O filtro roda de novo sobre texto que ele mesmo já marcou (o histórico volta a cada
+ * pergunta) e troca letras dentro das próprias marcas: "[REDACTED]" vira
+ * "[R[REDACTED]DACT[REDACTED]D]", depois pior. Cada letra de uma marca pode ter virado
+ * outra marca; isso casa uma camada dessas.
+ */
+const NESTED_MARKS = GUARDRAIL_NAMES.map((name) => ({
+  name,
+  pattern: new RegExp(`\\[${[...name].map((ch) => `(?:${ch}|\\[[A-Z_]+\\])`).join('')}\\]`, 'g'),
+}))
+
+/** Desfaz as marcas aninhadas: cada pedaço volta a ser uma marca só, como "[REDACTED]". */
+export function collapseGuardrailMarks(text: string): string {
+  let out = text
+  for (let i = 0; i < 8; i++) {
+    let next = out
+    for (const { name, pattern } of NESTED_MARKS) next = next.replace(pattern, `[${name}]`)
+    if (next === out) break
+    out = next
+  }
+  return out
+}
 
 /** Quais marcas do filtro do OpenRouter aparecem no texto (sem repetir). */
 export function guardrailMarks(text: string): string[] {
-  return [...new Set([...text.matchAll(GUARDRAIL_MARK)].map((m) => m[1]))]
+  return [...new Set([...collapseGuardrailMarks(text).matchAll(GUARDRAIL_MARK)].map((m) => m[1]))]
 }

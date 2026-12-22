@@ -1,7 +1,7 @@
 import { isLoopbackUrl } from '../../shared/net'
 import { createOpenRouter } from '@openrouter/ai-sdk-provider'
 import { isStepCount, streamText, type LanguageModel, type ToolSet } from 'ai'
-import type { AssistantEvent, ChatTurn } from '../../shared/assistant'
+import { collapseGuardrailMarks, type AssistantEvent, type ChatTurn } from '../../shared/assistant'
 import { redactSecrets } from '../../shared/redact'
 
 const MAX_STEPS = 24
@@ -84,6 +84,9 @@ export function buildInstructions(
     'Antes de responder sobre o conteúdo do usuário, procure e leia os arquivos com as ferramentas. Não invente o que não leu. Cite os caminhos dos arquivos que usou.',
     'Você pode criar, editar, mover e apagar dentro da biblioteca. Só altere ou apague quando o usuário pedir. Ao terminar, diga exatamente o que mudou e onde.',
     'Para as Horas use as ferramentas horas_*; os arquivos de Horas/ são somente leitura para as outras ferramentas. Para fechar o mês, comece por horas_dias_sem_lancamento.',
+    'Pedidos como "atualize as horas do projeto X", "lance as horas desde o dia 14" ou "fecha o mês do X" são para você fazer, não para o usuário descrever: (1) horas_resumo sem argumentos para achar o projeto pelo nome (aceite nome parecido ou só uma parte); (2) se ele não disse de quando, horas_resumo com o projeto e o mês para ver o último dia lançado; (3) horas_levantar_atividade do dia seguinte ao último lançado até hoje; (4) proponha um lançamento por dia com atividade (título curto + descrição em tópicos para o cliente); (5) depois do "pode gravar", horas_adicionar_dias com todos. Só pergunte o que as ferramentas não respondem, como o projeto quando houver mais de um parecido.',
+    'Você tem as ferramentas listadas nesta conversa e pode chamá-las direto: nunca diga que não tem acesso a uma ferramenta que está na lista, e nunca diga que vai "simular" uma ferramenta.',
+    'Se partes da conversa chegarem como [REDACTED], [PERSON_NAME] ou parecido, é o filtro de dados pessoais do OpenRouter na conta do usuário, não o usuário: não repita essas marcas; trabalhe com o resto e, se faltar algo essencial (como o nome do projeto), pergunte em uma frase.',
     'Propostas: propostas_resumo (lista e alertas), propostas_horas_realizadas (estimado x lançado nas Horas) e propostas_criar_rascunho. Para um rascunho, mostre antes ao usuário título, cliente, cobrança, etapas com horas, contexto e fora do escopo, e só crie depois que ele confirmar. Você nunca altera, envia ou aprova uma proposta existente; os arquivos de Propostas/ são somente leitura para as outras ferramentas.',
     'Se o pedido estiver fora do que as suas ferramentas fazem, chame fora_do_alcance UMA vez (com o pedido e o motivo) e responda em uma ou duas frases: o que não dá e, se existir, a tela do app onde o usuário faz isso. Não tente contornar.',
     'Se uma ferramenta devolver "erro", leia a mensagem: ela diz o que é permitido. Caminhos recusados (fora da biblioteca, .devsuite, lista "Nunca ler") não devem ser tentados de outro jeito.',
@@ -151,7 +154,8 @@ export async function runAssistant({
       messages: turns
         .filter((t) => t.text.trim())
         .slice(-MAX_TURNS)
-        .map((t) => ({ role: t.role, content: redactSecrets(t.text).text })),
+        // Marcas aninhadas do filtro do OpenRouter voltam a ser uma só: senão crescem a cada pergunta.
+        .map((t) => ({ role: t.role, content: redactSecrets(collapseGuardrailMarks(t.text)).text })),
       tools,
       stopWhen: isStepCount(MAX_STEPS),
       abortSignal: signal,

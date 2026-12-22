@@ -11,7 +11,12 @@ import {
   CircleSlash,
   ArrowRight,
 } from 'lucide-react'
-import { WRITE_KINDS, guardrailMarks, type AssistantActivity } from '@shared/assistant'
+import {
+  WRITE_KINDS,
+  collapseGuardrailMarks,
+  guardrailMarks,
+  type AssistantActivity,
+} from '@shared/assistant'
 import { Button, IconButton } from '@/components/ui/Button'
 import { SectionLabel } from '@/components/ui/Status'
 import { ActivityLine } from '@/components/chat/ActivityLine'
@@ -56,8 +61,8 @@ export function Message({
   const [showSteps, setShowSteps] = useState(false)
   if (message.role === 'user') {
     return (
-      <div className="max-w-[80%] self-end whitespace-pre-wrap rounded-xl bg-surface-2 px-3.5 py-2.5">
-        {message.text}
+      <div className="max-w-[80%] self-end whitespace-pre-wrap rounded-xl bg-surface-2 px-3.5 py-2.5 [overflow-wrap:anywhere]">
+        {collapseGuardrailMarks(message.text)}
       </div>
     )
   }
@@ -105,7 +110,7 @@ export function Message({
       )}
       {message.text && (
         <ModelText
-          text={message.text}
+          text={collapseGuardrailMarks(message.text)}
           className="[&_h1]:text-base [&_h1]:font-semibold [&_h2]:font-semibold [&_pre]:p-3"
         />
       )}
@@ -214,6 +219,7 @@ const MARK_LABEL: Record<string, string> = {
   IP_ADDRESS: 'IP address',
   SSN: 'SSN',
   CREDIT_CARD: 'Credit card',
+  REDACTED: 'PII',
 }
 
 /**
