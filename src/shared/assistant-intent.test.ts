@@ -39,6 +39,48 @@ describe('o que o usuário liberou para alterar', () => {
     ).toContain('delete')
   })
 
+  it('pedidos de horas do dia a dia liberam lançar', () => {
+    for (const text of [
+      'atualize as horas do coop',
+      'fecha o mês do Coopanest',
+      'sobe as horas da semana',
+      'preenche os lançamentos que faltam',
+      'lance as horas do coop',
+    ])
+      expect(set(allowedIntents([u(text)])), text).toContain('create')
+    for (const text of ['quantas horas fiz no mês?', 'qual o total de horas do coop?'])
+      expect(set(allowedIntents([u(text)])), text).toEqual([])
+    expect(set(allowedIntents([u('conclui a tarefa do PR')]))).toEqual(['edit'])
+  })
+
+  it('responder a uma pergunta mantém o pedido anterior, inclusive em cadeia', () => {
+    const which = a('[Perguntou "Qual projeto?" com as opções: Coopanest, Cooperativa Sul]')
+    expect(set(allowedIntents([u('lance as horas desde o dia 14'), which, u('Coopanest')]))).toEqual([
+      'create',
+    ])
+    expect(
+      set(allowedIntents([u('lance as horas'), which, u('Coopanest'), a('Desde quando?'), u('dia 14')])),
+    ).toEqual(['create'])
+    expect(
+      set(allowedIntents([u('lance as horas do coop'), a('Propus 3 dias.'), u('desde o dia 14')])),
+    ).toEqual(['create'])
+    expect(set(allowedIntents([u('apague a nota'), a('Qual delas?'), u('deploy.md')]))).toEqual(['delete'])
+  })
+
+  it('assunto novo ou recusa não herda o pedido anterior', () => {
+    expect(set(allowedIntents([u('apague a nota X'), a('Propus apagar.'), u('resuma a de deploy')]))).toEqual(
+      [],
+    )
+    expect(set(allowedIntents([u('apague a nota X'), a('Confirma?'), u('não')]))).toEqual([])
+    expect(
+      set(allowedIntents([u('apague a nota X'), a('Mais algo?'), u('quantas notas eu tenho?')])),
+    ).toEqual([])
+    // A pergunta do assistente não libera nada por si: só o que o usuário tinha pedido.
+    expect(set(allowedIntents([u('resuma a nota'), a('Quer que eu apague tudo?'), u('deploy.md')]))).toEqual(
+      [],
+    )
+  })
+
   it('tira do modelo as ferramentas não liberadas', () => {
     const tools = {
       ler_arquivo: 1,

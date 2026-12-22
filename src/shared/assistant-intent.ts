@@ -38,12 +38,20 @@ export const INTENT_LABEL: Record<Intent, string> = {
 // Verbos (imperativo, infinitivo, 3ª pessoa), sem os substantivos: "lançamento" não libera criar.
 const PATTERNS: Record<Intent, RegExp> = {
   create:
-    /\b(cri[aeo]|criar|adicion[ae]|adicionar|lanc[ae]|lancar|registr[ae]|registrar|salv[ae]|salvar|grav[ae]|gravar|anot[ae]|anotar|escrev[ae]|escrever|inclu[ai]|incluir|ger[ae]|gerar|mont[ae]|montar|faz|faca|fazer|cadastr[ae]|cadastrar|document[ae]|documentar|coloc[ae]|colocar|nov[ao] (nota|arquivo|pasta|rascunho)|create|add|save|write|draft)\b/,
-  edit: /\b(edit[ae]|editar|alter[ae]|alterar|atualiz[ae]|atualizar|corrij[ao]|corrig[ae]|corrigir|mud[ae]|mudar|troc[ae]|trocar|substitu[ai]|substituir|ajust[ae]|ajustar|complet[ae]|completar|acrescent[ae]|acrescentar|reescrev[ae]|reescrever|format[ae]|formatar|marqu[ae]|marc[ae]|marcar|desmarqu[ae]|desmarc[ae]|desmarcar|preench[ae]|preencher|edit|update|fix|change|replace|append)\b/,
+    /\b(cri[aeo]|criar|adicion[ae]|adicionar|lanc[ae]|lancar|registr[ae]|registrar|salv[ae]|salvar|grav[ae]|gravar|anot[ae]|anotar|escrev[ae]|escrever|inclu[ai]|incluir|ger[ae]|gerar|mont[ae]|montar|faz|faca|fazer|cadastr[ae]|cadastrar|document[ae]|documentar|coloc[ae]|colocar|prepar[ae]|preparar|elabor[ae]|elaborar|redij[ao]|redig[ei]|redigir|guard[ae]|guardar|nov[ao] (nota|arquivo|pasta|rascunho)|create|add|save|write|draft)\b/,
+  edit: /\b(edit[ae]|editar|alter[ae]|alterar|atualiz[ae]|atualizar|corrij[ao]|corrig[ae]|corrigir|mud[ae]|mudar|troc[ae]|trocar|substitu[ai]|substituir|ajust[ae]|ajustar|complet[ae]|completar|acrescent[ae]|acrescentar|reescrev[ae]|reescrever|format[ae]|formatar|marqu[ae]|marc[ae]|marcar|desmarqu[ae]|desmarc[ae]|desmarcar|preench[ae]|preencher|conclu[ai]|concluir|finaliz[ae]|finalizar|edit|update|fix|change|replace|append)\b/,
   move: /\b(mov[ae]|mover|renomei[ae]|renomear|reorganiz[ae]|reorganizar|organiz[ae]|organizar|transfir[ao]|transfer[ae]|transferir|move|rename)\b/,
   delete:
     /\b(apag[ae]|apagar|apague|exclu[ai]|excluir|remov[ae]|remover|delet[ae]|deletar|limp[ae]|limpar|descart[ae]|descartar|delete|remove|erase)\b/,
 }
+
+/**
+ * Horas: "atualize as horas", "fecha o mês" e "sobe as horas da semana" são pedidos para LANÇAR,
+ * mesmo sem um verbo de criar. Só vale com o assunto e o verbo juntos na mensagem do usuário.
+ */
+const HOURS_TOPIC = /\b(horas?|lancamentos?|mes|quinzena|apontamentos?)\b/
+const HOURS_VERB =
+  /\b(fech[ae]|fechar|feche|atualiz[ae]|atualizar|complet[ae]|completar|preench[ae]|preencher|sob[ae]|subir|suba|bot[ae]|botar|apont[ae]|apontar|coloc[ae]|colocar|p[oô]e|poe|finaliz[ae]|finalizar|encerr[ae]|encerrar)\b/
 
 /** "sim", "pode", "ok, grava": resposta curta a uma proposta do assistente. */
 const CONFIRMATION =
@@ -53,24 +61,50 @@ const plain = (text: string): string => text.normalize('NFD').replace(/[̀-ͯ]/g
 
 export function intentsInText(text: string): Set<Intent> {
   const t = plain(text)
-  return new Set((Object.keys(PATTERNS) as Intent[]).filter((k) => PATTERNS[k].test(t)))
+  const found = new Set((Object.keys(PATTERNS) as Intent[]).filter((k) => PATTERNS[k].test(t)))
+  if (HOURS_TOPIC.test(t) && HOURS_VERB.test(t)) found.add('create').add('edit')
+  return found
+}
+
+const REFUSAL = /^(nao|n|cancela|cancele|deixa|esquece|esqueca|para|pare)\b/
+/** Complemento do pedido anterior: "desde o dia 14", "só no Coopanest", "de 14 a 22". */
+const COMPLEMENT =
+  /^(desde|de|do|da|dia|dias|a partir|ate|so|somente|apenas|no|na|entre|para o|para a|pro|pra)\b/
+
+/** O assistente terminou perguntando algo (no texto ou com botões de opções)? */
+const asked = (text: string): boolean => /\[Perguntou "/.test(text) || /\?["”')*_\s]*$/.test(text.trim())
+
+/** A pergunta tinha botões e o usuário respondeu com um deles. */
+const pickedOption = (question: string, answer: string): boolean => {
+  const options = /\[Perguntou "[^\n]*" com as opções: ([^\n]*)\]/.exec(question)?.[1]
+  return !!options && !!answer && `, ${plain(options)}, `.includes(`, ${plain(answer).trim()}, `)
 }
 
 /**
- * O que a última mensagem do usuário libera. Uma confirmação curta ("sim",
- * "pode gravar") libera também o que a mensagem anterior dele pedia, e no
- * máximo criar e editar (que têm volta: criar não sobrescreve e editar guarda
- * a versão anterior). Mover e apagar só com o pedido escrito.
+ * O que a última mensagem do usuário libera. Só conta o que o USUÁRIO escreveu:
+ *  - o pedido da própria mensagem;
+ *  - se ela responde a uma pergunta do assistente ("Coopanest", "desde o dia 14"), o pedido
+ *    anterior dele, que a resposta completa;
+ *  - uma confirmação curta ("sim", "pode gravar") libera também criar e editar, que têm volta.
+ * Mover e apagar só com o pedido escrito.
  */
 export function allowedIntents(turns: ChatTurn[]): Set<Intent> {
-  const users = turns.filter((t) => t.role === 'user')
-  const last = users.at(-1)?.text ?? ''
-  const allowed = intentsInText(last)
-  const words = plain(last).split(/\s+/).filter(Boolean)
-  if (words.length <= 6 && CONFIRMATION.test(plain(last).trim())) {
-    for (const i of intentsInText(users.at(-2)?.text ?? '')) allowed.add(i)
-    allowed.add('create')
-    allowed.add('edit')
+  const allowed = new Set<Intent>()
+  let index = turns.findLastIndex((t) => t.role === 'user')
+  // Uma pergunta pode levar a outra (qual projeto? de quando?): volta algumas respostas, não a conversa toda.
+  for (let hops = 0; index >= 0 && hops < 4; hops++) {
+    const text = turns[index].text
+    const t = plain(text).trim()
+    for (const i of intentsInText(text)) allowed.add(i)
+    const before = turns[index - 1]?.role === 'assistant' ? turns[index - 1].text : ''
+    const words = t.split(/\s+/).filter(Boolean).length
+    if (words === 0 || REFUSAL.test(t)) break
+    const confirms = words <= 6 && CONFIRMATION.test(t)
+    if (confirms && hops === 0) allowed.add('create').add('edit')
+    const answers = pickedOption(before, text) || (words <= 12 && asked(before) && !t.endsWith('?'))
+    const complements = words <= 8 && COMPLEMENT.test(t) && !t.endsWith('?')
+    if (!confirms && !answers && !complements) break
+    index = turns.findLastIndex((x, i) => i < index && x.role === 'user')
   }
   return allowed
 }

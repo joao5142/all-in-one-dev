@@ -77,7 +77,14 @@ export interface SourceCommits {
  */
 export async function gitCommitsInSource(
   root: string,
-  options: { since: unknown; until: unknown; identities?: string[]; author?: string; allAuthors?: boolean },
+  options: {
+    since: unknown
+    until: unknown
+    identities?: string[]
+    author?: string
+    allAuthors?: boolean
+    files?: boolean
+  },
 ): Promise<SourceCommits> {
   const repos = await findGitRepos(root)
   if (repos.length === 0) throw new Error('Nenhum repositório git nesta pasta (nem nas subpastas diretas).')
@@ -97,7 +104,11 @@ export async function gitCommitsInSource(
               ? options.identities
               : await gitUserIdentities(dir)
           identities.forEach((id) => used.add(id))
-          const result = await gitCommits(dir, { since: options.since, until: options.until })
+          const result = await gitCommits(dir, {
+            since: options.since,
+            until: options.until,
+            files: options.files,
+          })
           for (const c of result.commits) {
             const key = c.email.toLowerCase()
             const seen = authors.get(key) ?? { author: c.author, email: c.email, commits: 0 }

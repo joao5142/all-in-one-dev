@@ -328,6 +328,48 @@ describe('assistente (SDK da Vercel + OpenRouter) contra um modelo de mentira', 
     expect(events.at(-1)).toMatchObject({ type: 'done' })
   })
 
+  it('a pergunta seguinte já leva o que foi lido antes, sem aviso de invenção', async () => {
+    script = ['No dia 16/12 o commit foi "fix: cache separado para PF e PJ" e no 17/12 nada.']
+    const events: AssistantEvent[] = []
+    const seen: string[] = []
+    const baseURL = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`
+    await runAssistant({
+      model: createAssistantModel({ apiKey: 'k', model: 'teste/modelo', baseURL }),
+      turns: [
+        { role: 'user', text: 'o que fiz?' },
+        { role: 'assistant', text: 'Trabalhou no portal.' },
+        { role: 'user', text: 'detalha o dia 16' },
+      ],
+      tools: createAssistantTools({
+        sandbox: new AssistantSandbox({
+          getRoot: () => root,
+          getDeny: () => [],
+          trash: async () => undefined,
+        }),
+        hours: new HoursService(() => root),
+        onActivity: () => undefined,
+      }),
+      instructions: 'x',
+      signal: new AbortController().signal,
+      emit: (e) => events.push(e),
+      recall: [
+        {
+          name: 'horas_levantar_atividade',
+          input: { projeto: 'coop' },
+          output: '{"dias":[{"titulo":"fix: cache separado para PF e PJ"}]}',
+        },
+        { name: 'ferramenta_que_nao_existe_mais', input: {}, output: '{}' },
+      ],
+      onRead: (r) => seen.push(...r.map((x) => x.name)),
+    })
+    expect(requests).toHaveLength(1)
+    expect(requests[0].messages.filter((m) => m.role === 'tool')).toHaveLength(1)
+    expect(JSON.stringify(requests[0].messages)).toContain('cache separado')
+    expect(events.filter((e) => e.type === 'warning')).toEqual([])
+    expect(events.at(-1)).toMatchObject({ type: 'done' })
+    expect(seen).toEqual([])
+  })
+
   it('resposta comum sem ferramenta não ganha segunda volta', async () => {
     script = ['Oi! Em que posso ajudar?', 'não devia chegar aqui']
     await ask('oi')

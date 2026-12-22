@@ -7,11 +7,14 @@ export interface GitCommit {
   author: string
   email: string
   message: string
+  /** Arquivos alterados (só quando pedido com `files`). */
+  files?: string[]
 }
 
 const MAX_COMMITS = 1000
 const FIELD = '\x1f'
 const RECORD = '\x1e'
+const END = '\x1d'
 
 /**
  * Commits de um repositório num período, só leitura. É o único ponto do
@@ -20,7 +23,7 @@ const RECORD = '\x1e'
  */
 export function gitCommits(
   repoDir: string,
-  options: { since: unknown; until: unknown; author?: unknown },
+  options: { since: unknown; until: unknown; author?: unknown; files?: boolean },
 ): Promise<{ commits: GitCommit[]; more: boolean }> {
   const { since, until, author } = options
   if (!isValidDate(since) || !isValidDate(until)) throw new Error('Informe as datas no formato AAAA-MM-DD.')
@@ -28,9 +31,10 @@ export function gitCommits(
     throw new Error('Autor inválido.')
   }
   const args = [
-    '-C', repoDir, '--no-pager', '-c', 'core.fsmonitor=false', 'log', '--all', '--no-merges',
+    '-C', repoDir, '--no-pager', '-c', 'core.fsmonitor=false', '-c', 'core.quotePath=false', 'log', '--all', '--no-merges',
     `--since=${since} 00:00:00`, `--until=${until} 23:59:59`, '--date=short', `-n${MAX_COMMITS + 1}`,
-    `--pretty=format:%h${FIELD}%ad${FIELD}%an${FIELD}%ae${FIELD}%s%n%b${RECORD}`,
+    `--pretty=format:${RECORD}%h${FIELD}%ad${FIELD}%an${FIELD}%ae${FIELD}%s%n%b${END}`,
+    ...(options.files ? ['--name-only'] : []),
     ...(author ? [`--author=${author}`] : []),
   ] // prettier-ignore
   return new Promise((resolve, reject) => {
@@ -54,14 +58,18 @@ export function gitCommits(
         }
         const commits = stdout
           .split(RECORD)
-          .map((r) => r.trim().split(FIELD))
-          .filter((f) => f.length === 5)
-          .map(([hash, date, name, email, message]) => ({
+          .map((r) => {
+            const [head, files = ''] = r.split(END)
+            return { fields: head.trim().split(FIELD), files: files.split(/\r?\n/).filter(Boolean) }
+          })
+          .filter((r) => r.fields.length === 5)
+          .map(({ fields: [hash, date, name, email, message], files }) => ({
             hash,
             date,
             author: name,
             email,
             message: message.trim().slice(0, 500),
+            ...(options.files ? { files } : {}),
           }))
         resolve({ commits: commits.slice(0, MAX_COMMITS), more: commits.length > MAX_COMMITS })
       },
