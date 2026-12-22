@@ -29,8 +29,8 @@ export const CAPABILITY_GROUPS: CapabilityGroup[] = [
     needs: 'always',
     items: [
       'Procura e lê notas, Wiki, Docs, código salvo, diagramas e XML.',
-      'Cria, edita, move e apaga arquivos quando você pede (apagar vai para a lixeira).',
-      'Guarda a versão anterior antes de sobrescrever um arquivo.',
+      'Propõe criar, editar, mover e apagar arquivos: cada mudança vira um cartão com o antes e depois, e só acontece no seu clique.',
+      'Guarda a versão anterior antes de sobrescrever um arquivo, e dá para desfazer pelo cartão.',
     ],
     examples: [
       'Quais notas falam de deploy?',
@@ -57,7 +57,7 @@ export const CAPABILITY_GROUPS: CapabilityGroup[] = [
     items: [
       'Mostra os projetos e os lançamentos de um mês.',
       'Acha os dias úteis do mês sem lançamento (pula feriados nacionais).',
-      'Monta os lançamentos a partir dos seus commits e conversas do Claude Code, e grava depois que você confirma.',
+      'Monta os lançamentos a partir dos seus commits e conversas do Claude Code, num cartão que você grava com um clique.',
       'Edita e exclui lançamentos quando você pede.',
     ],
     examples: [
@@ -83,7 +83,7 @@ export const CAPABILITY_GROUPS: CapabilityGroup[] = [
     items: [
       'Lista as propostas com valores e alertas (sem resposta, perto de vencer, vencida).',
       'Compara as horas estimadas de uma proposta aprovada com as lançadas nas Horas.',
-      'Cria um rascunho novo depois que você confirma o conteúdo.',
+      'Propõe um rascunho novo num cartão com título, cliente e etapas.',
     ],
     examples: [
       'Alguma proposta enviada está sem resposta ou vencendo?',
@@ -91,6 +91,30 @@ export const CAPABILITY_GROUPS: CapabilityGroup[] = [
       'Monte um rascunho de proposta a partir da nota Reunião com o cliente',
     ],
     tools: ['propostas_resumo', 'propostas_horas_realizadas', 'propostas_criar_rascunho'],
+  },
+  {
+    id: 'snippets-tarefas',
+    access: 'lê e propõe',
+    title: 'Snippets e tarefas',
+    needs: 'always',
+    items: [
+      'Lista, cria, edita e apaga os seus snippets (aba Snippets do Código).',
+      'Lista, cria e conclui tarefas do Foco, com #tags e prioridade.',
+    ],
+    examples: [
+      'Salve como snippet: git log --oneline --graph -20',
+      'Crie uma tarefa para revisar o PR do SQL #trabalho !alta',
+      'Quais tarefas abertas eu tenho?',
+    ],
+    tools: [
+      'snippets_listar',
+      'snippets_criar',
+      'snippets_editar',
+      'snippets_apagar',
+      'tarefas_listar',
+      'tarefas_criar',
+      'tarefas_concluir',
+    ],
   },
   {
     id: 'projetos',
@@ -130,6 +154,9 @@ export const CAPABILITY_GROUPS: CapabilityGroup[] = [
 /** Ferramenta interna, sem grupo: o modelo avisa que o pedido está fora do alcance. */
 export const OUT_OF_SCOPE_TOOL = 'fora_do_alcance'
 
+/** Ferramenta interna, sem grupo: pergunta com opções (botões). */
+export const ASK_TOOL = 'perguntar'
+
 export interface CapabilityLimit {
   text: string
   /** Onde no app o usuário faz isso, se der: nome da tela e id da ferramenta. */
@@ -141,13 +168,17 @@ export interface CapabilityLimit {
 export const CAPABILITY_LIMITS: CapabilityLimit[] = [
   { text: 'Alterar qualquer coisa fora da biblioteca (repositórios e Claude Code são só leitura).' },
   { text: 'Rodar comandos, fazer commit, pull ou push.', where: 'Projetos', tool: 'projects' },
-  { text: 'Enviar requisições ou ler a pasta HTTP e os ambientes.', where: 'HTTP', tool: 'http' },
+  {
+    text: 'Enviar requisições ou ler os ambientes do HTTP (os arquivos .http ele lê e propõe).',
+    where: 'HTTP',
+    tool: 'http',
+  },
   { text: 'Consultar bancos de dados (o agente SQL faz isso, na tela SQL).', where: 'SQL', tool: 'sql' },
   { text: 'Ler o mapa de Acessos.', where: 'Projetos → Acessos', tool: 'projects' },
   { text: 'Alterar, enviar ou aprovar uma proposta existente.', where: 'Propostas', tool: 'proposals' },
   { text: 'Ler .env, chaves, senhas ou o que estiver na lista "Nunca ler".' },
   { text: 'Acessar a internet.' },
-  { text: 'Gerar PDF, mexer no Foco, nas tarefas ou nos Ajustes.' },
+  { text: 'Gerar PDF, mexer no timer do Foco ou nos Ajustes.' },
 ]
 
 export interface CapabilityContext {

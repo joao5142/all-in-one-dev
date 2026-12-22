@@ -7,6 +7,7 @@ import type { AssistantActivity } from '../../shared/assistant'
 import { newProposal } from '../../shared/proposals'
 import { AssistantSandbox } from './assistant-sandbox'
 import { createAssistantTools } from './assistant-tools'
+import { ProposalRegistry } from './assistant-proposals'
 import { HoursService } from './hours-service'
 import { KvStore } from './kv-store'
 import { ProjectsService } from './projects-service'
@@ -26,6 +27,7 @@ describe('ferramentas de trabalho do assistente', () => {
   let projects: ProjectsService
   let activity: AssistantActivity[]
   let tools: ReturnType<typeof createAssistantTools>
+  let registry: ProposalRegistry
 
   beforeEach(async () => {
     base = await mkdtemp(path.join(tmpdir(), 'devsuite-trabalho-'))
@@ -35,6 +37,7 @@ describe('ferramentas de trabalho do assistente', () => {
     proposals = new ProposalsService(() => library)
     projects = new ProjectsService(new KvStore(() => path.join(base, 'app')))
     activity = []
+    registry = new ProposalRegistry()
     tools = createAssistantTools({
       sandbox: new AssistantSandbox({
         getRoot: () => library,
@@ -47,6 +50,7 @@ describe('ferramentas de trabalho do assistente', () => {
       today: '2026-12-15',
       gitIdentities: ['eu@joao.dev'],
       onActivity: (a) => activity.push(a),
+      onProposal: (_view, apply) => registry.add('chat', apply!),
     })
   })
   afterEach(() => rm(base, { recursive: true, force: true }))
@@ -120,7 +124,13 @@ describe('ferramentas de trabalho do assistente', () => {
       ],
       fora_do_escopo: ['App mobile'],
     })
-    expect(draft).toMatchObject({ situacao: 'Rascunho', horas: 60, total: 9600 })
+    expect(draft).toMatchObject({ cartao: 'Criar rascunho de proposta · Acme · por hora' })
+    // Só cria depois do clique.
+    expect((await proposals.load()).proposals).toHaveLength(2)
+    const [id] = (registry as unknown as { items: Map<string, unknown> }).items.keys()
+    expect(await registry.apply(id)).toMatchObject({
+      summary: expect.stringMatching(/^Rascunho .* criado · 60 h$/),
+    })
     const file = await proposals.load()
     expect(file.proposals).toHaveLength(3)
     expect(file.proposals[0]).toMatchObject({
@@ -128,7 +138,7 @@ describe('ferramentas de trabalho do assistente', () => {
       status: 'draft',
       outOfScope: 'App mobile',
     })
-    expect(activity.find((a) => a.kind === 'create')?.ok).toBe(true)
+    expect(activity.find((a) => a.kind === 'propose')?.ok).toBe(true)
   })
 
   it('standup e estado dos repositórios cadastrados', async () => {

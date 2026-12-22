@@ -1,4 +1,12 @@
-import type { AssistantActivity, AssistantEvent, AssistantUsage, ChatTurn } from '@shared/assistant'
+import type {
+  AssistantActivity,
+  AssistantEvent,
+  AssistantQuestion,
+  AssistantUsage,
+  ChatTurn,
+  ProposalStatus,
+  ProposalView,
+} from '@shared/assistant'
 import { uid } from './id'
 
 /**
@@ -11,6 +19,19 @@ export interface ChatMessage extends ChatTurn {
   activities: AssistantActivity[]
   usage: AssistantUsage | null
   error: string | null
+  /** Alterações propostas: cada uma vira um cartão que o usuário aprova. */
+  proposals?: ProposalCardState[]
+  /** Pergunta com opções (botões) no fim da resposta. */
+  question?: AssistantQuestion & { answered?: string }
+}
+
+export interface ProposalCardState extends ProposalView {
+  status: ProposalStatus
+  /** O que aconteceu, depois do clique: "Nota criada em …" ou a mensagem de erro. */
+  result?: string
+  canUndo?: boolean
+  /** Snippets e tarefas: o id criado, para desfazer. */
+  createdId?: string
 }
 
 export function newMessage(role: ChatTurn['role'], text: string): ChatMessage {
@@ -25,6 +46,10 @@ export function applyEvent(m: ChatMessage, event: AssistantEvent): ChatMessage {
   switch (event.type) {
     case 'text':
       return { ...m, text: m.text + event.delta }
+    case 'proposal':
+      return { ...m, proposals: [...(m.proposals ?? []), { ...event.proposal, status: 'pending' }] }
+    case 'question':
+      return { ...m, question: event.question }
     case 'activity':
       // Uma ação chega duas vezes: ao começar (running) e ao terminar, com o mesmo id.
       return {
@@ -52,9 +77,29 @@ export function updateLast(messages: ChatMessage[], change: (m: ChatMessage) => 
   return messages.map((m, i) => (i === messages.length - 1 ? change(m) : m))
 }
 
-/** Só papel e texto, para mandar ao processo principal. */
+const STATUS_NOTE: Record<ProposalStatus, string> = {
+  pending: 'ainda sem resposta do usuário',
+  busy: 'aplicando',
+  applied: 'APLICADO pelo usuário',
+  undone: 'aplicado e depois desfeito pelo usuário',
+  canceled: 'CANCELADO pelo usuário',
+  error: 'deu erro ao aplicar',
+}
+
+/**
+ * Só papel e texto, para mandar ao processo principal. Na resposta do
+ * assistente entra, entre colchetes, o que aconteceu com cada cartão e a
+ * escolha feita numa pergunta, para o modelo saber o que já foi feito.
+ */
 export const toTurns = (messages: ChatMessage[]): ChatTurn[] =>
-  messages.map(({ role, text }) => ({ role, text }))
+  messages.map(({ role, text, proposals, question }) => {
+    if (role !== 'assistant') return { role, text }
+    const notes = (proposals ?? []).map(
+      (p) => `[Cartão "${p.title}": ${STATUS_NOTE[p.status]}${p.result ? ` (${p.result})` : ''}]`,
+    )
+    if (question) notes.push(`[Perguntou "${question.text}" com as opções: ${question.options.join(', ')}]`)
+    return { role, text: notes.length ? `${text}\n\n${notes.join('\n')}`.trim() : text }
+  })
 
 /** Verbo de cada tipo de ação, no passado ("leu", "criou"). Cada tela pode trocar. */
 export const ACTIVITY_VERB: Record<string, string> = {
@@ -67,4 +112,6 @@ export const ACTIVITY_VERB: Record<string, string> = {
   delete: 'apagou',
   hours: 'lançou',
   scope: 'fora do alcance',
+  propose: 'propôs',
+  ask: 'perguntou',
 }

@@ -51,6 +51,9 @@ const api: DevSuiteApi = {
     reportReady: (error) => ipcRenderer.send(IPC.hoursReportReady, error),
     mcpInfo: () => ipcRenderer.invoke(IPC.hoursMcpInfo),
     reveal: (projectId) => ipcRenderer.invoke(IPC.hoursReveal, projectId),
+    updateDraft: (projectId) => ipcRenderer.invoke(IPC.hoursUpdateDraft, projectId),
+    updateWrite: (token) => ipcRenderer.invoke(IPC.hoursUpdateWrite, token),
+    updateSave: (token, items) => ipcRenderer.invoke(IPC.hoursUpdateSave, token, items),
     onChanged: (listener) => subscribe<void>(IPC.hoursChanged, listener),
   },
   assistant: {
@@ -63,6 +66,9 @@ const api: DevSuiteApi = {
     send: (chatId, turns) => ipcRenderer.invoke(IPC.assistantSend, chatId, turns),
     stop: (chatId) => ipcRenderer.invoke(IPC.assistantStop, chatId),
     onEvent: (listener) => subscribe(IPC.assistantEvent, listener),
+    apply: (id) => ipcRenderer.invoke(IPC.assistantApply, id),
+    undo: (id) => ipcRenderer.invoke(IPC.assistantUndo, id),
+    discard: (id) => ipcRenderer.invoke(IPC.assistantDiscard, id),
   },
   docs: {
     exportPdf: (input) => ipcRenderer.invoke(IPC.docsExportPdf, input),

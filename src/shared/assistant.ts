@@ -15,8 +15,10 @@ export type ActivityKind =
   | 'hours'
   /** O pedido está fora do que o assistente faz: a tela mostra o botão "O que ele faz". */
   | 'scope'
-  /** Agente SQL: alteração proposta (não executada), para o usuário revisar e rodar com prévia. */
+  /** Alteração proposta (não executada): vira um cartão para o usuário aprovar. */
   | 'propose'
+  /** O assistente fez uma pergunta com opções. */
+  | 'ask'
 
 export interface AssistantActivity {
   id: string
@@ -44,12 +46,115 @@ export interface AssistantUsage {
   outputTokens: number | null
 }
 
+/** Onde o botão "Abrir" leva depois que uma proposta foi aplicada. */
+export type OpenTarget =
+  | { type: 'library'; path: string }
+  | { type: 'hours' }
+  | { type: 'proposals' }
+  | { type: 'snippets' }
+  | { type: 'focus' }
+
+export interface DiffLine {
+  op: ' ' | '+' | '-' | '…'
+  text: string
+}
+
+export interface HoursRow {
+  data: string
+  horas: string | null
+  titulo: string
+  descricao?: string
+  tipo?: string
+}
+
+/** O que o cartão mostra: exatamente o que vai mudar. */
+export type ProposalPreview =
+  | { type: 'text'; path: string; content: string; moreLines: number }
+  | { type: 'diff'; path: string; lines: DiffLine[] }
+  | { type: 'list'; items: Array<{ label: string; detail?: string }> }
+  | { type: 'hours'; rows: HoursRow[] }
+  | { type: 'snippet'; title: string; category: string; code: string; desc?: string }
+  | { type: 'task'; text: string; tags: string[]; priority: 'alta' | 'media' | 'baixa' }
+
+/**
+ * Snippets e tarefas moram na interface (stores do app): estas mudanças a
+ * própria interface aplica quando o usuário clica.
+ */
+export type LocalChange =
+  | { type: 'snippet-add'; title: string; category: string; code: string; desc?: string }
+  | { type: 'snippet-edit'; id: string; title?: string; category?: string; code?: string; desc?: string }
+  | { type: 'snippet-delete'; id: string }
+  | { type: 'task-add'; text: string; tags: string[]; priority: 'alta' | 'media' | 'baixa' }
+  | { type: 'task-done'; id: string }
+
+/**
+ * Alteração que o assistente PROPÕE: nada muda até o usuário clicar no botão do
+ * cartão. Quem executa é o app (processo principal ou, em `local`, a interface).
+ */
+export interface ProposalView {
+  id: string
+  /** Título do cartão: a ação e onde, ex.: "Criar nota". */
+  title: string
+  subtitle?: string
+  /** Texto do botão principal, que diz o que ele faz: "Gravar 6 dias". */
+  action: string
+  danger?: boolean
+  preview: ProposalPreview
+  open?: OpenTarget
+  local?: LocalChange
+}
+
+export type ProposalStatus = 'pending' | 'busy' | 'applied' | 'undone' | 'canceled' | 'error'
+
+/** Pergunta com opções: cada opção vira um botão que responde por você. */
+export interface AssistantQuestion {
+  id: string
+  text: string
+  options: string[]
+}
+
+export interface ApplyResult {
+  /** Uma frase do que foi feito, ex.: "Nota criada em Notas/x.md". */
+  summary: string
+  canUndo: boolean
+  open?: OpenTarget
+}
+
 /** Eventos de uma resposta em andamento, na ordem em que acontecem. */
 export type AssistantEvent =
   | { type: 'text'; delta: string }
   | { type: 'activity'; activity: AssistantActivity }
+  | { type: 'proposal'; proposal: ProposalView }
+  | { type: 'question'; question: AssistantQuestion }
   | { type: 'done'; usage: AssistantUsage }
   | { type: 'error'; message: string }
+
+/**
+ * Antes e depois de um texto, linha a linha: o trecho que mudou com até 3 linhas
+ * de contexto de cada lado. Compara começo e fim iguais (rápido para qualquer tamanho).
+ */
+export function lineDiff(before: string, after: string, context = 3, max = 80): DiffLine[] {
+  const a = before.split('\n')
+  const b = after.split('\n')
+  let start = 0
+  while (start < a.length && start < b.length && a[start] === b[start]) start++
+  let endA = a.length
+  let endB = b.length
+  while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) {
+    endA--
+    endB--
+  }
+  const out: DiffLine[] = []
+  const from = Math.max(0, start - context)
+  if (from > 0) out.push({ op: '…', text: '' })
+  for (let i = from; i < start; i++) out.push({ op: ' ', text: a[i] })
+  for (let i = start; i < endA; i++) out.push({ op: '-', text: a[i] })
+  for (let i = start; i < endB; i++) out.push({ op: '+', text: b[i] })
+  const to = Math.min(a.length, endA + context)
+  for (let i = endA; i < to; i++) out.push({ op: ' ', text: a[i] })
+  if (to < a.length) out.push({ op: '…', text: '' })
+  return out.length > max ? [...out.slice(0, max), { op: '…', text: `mais ${out.length - max} linhas` }] : out
+}
 
 /** Pasta extra que o assistente pode LER (nunca alterar), como um repositório. */
 export interface ReadRoot {

@@ -2,7 +2,12 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { CAPABILITY_GROUPS, OUT_OF_SCOPE_TOOL, capabilityState } from '../../shared/assistant-capabilities'
+import {
+  ASK_TOOL,
+  CAPABILITY_GROUPS,
+  OUT_OF_SCOPE_TOOL,
+  capabilityState,
+} from '../../shared/assistant-capabilities'
 import type { AssistantActivity } from '../../shared/assistant'
 import { AssistantSandbox } from './assistant-sandbox'
 import { createAssistantTools } from './assistant-tools'
@@ -34,7 +39,7 @@ describe('painel "O que ele faz"', () => {
 
   it('a lista do painel e as ferramentas reais batem', () => {
     const real = Object.keys(tools())
-      .filter((t) => t !== OUT_OF_SCOPE_TOOL)
+      .filter((t) => t !== OUT_OF_SCOPE_TOOL && t !== ASK_TOOL)
       .sort()
     const listed = CAPABILITY_GROUPS.flatMap((g) => g.tools).sort()
     expect(listed).toEqual(real)

@@ -1,41 +1,27 @@
 import { useEffect, useState } from 'react'
 import {
   Check,
-  ChevronDown,
   ChevronRight,
   Copy,
   Loader2,
   Pencil,
-  ShieldAlert,
   RotateCcw,
   CircleSlash,
   ArrowRight,
+  X,
 } from 'lucide-react'
-import {
-  WRITE_KINDS,
-  collapseGuardrailMarks,
-  guardrailMarks,
-  type AssistantActivity,
-} from '@shared/assistant'
+import { collapseGuardrailMarks, type AssistantActivity } from '@shared/assistant'
 import { Button, IconButton } from '@/components/ui/Button'
-import { SectionLabel } from '@/components/ui/Status'
-import { ActivityLine } from '@/components/chat/ActivityLine'
 import { ACTIVITY_VERB } from '@/lib/chat'
 import { ModelText } from '@/components/chat/ModelText'
 import { useAssistant, type ChatMessage } from '../assistant-store'
 import { useCapabilities } from '../capabilities-store'
+import { ProposalCard } from './ProposalCard'
 
 /** Quantas credenciais foram ocultadas (vem no detalhe de cada passo). */
 function hiddenCount(activities: AssistantActivity[]): number {
   return activities.reduce((sum, a) => sum + Number(/(\d+) credenc/.exec(a.detail)?.[1] ?? 0), 0)
 }
-
-/** O assistente terminou pedindo confirmação ("posso gravar?", "deseja que eu lance?"). */
-const asksConfirmation = (text: string): boolean =>
-  /\?\s*$/.test(text.trim()) &&
-  /(confirm|gravar|grave|lançar|lance|registr|posso|deseja|quer que|prosseguir|seguir)/i.test(
-    text.slice(-400),
-  )
 
 /** A resposta diz que não consegue (para quando o modelo não chama fora_do_alcance). */
 const saysOutOfReach = (text: string): boolean =>
@@ -43,17 +29,13 @@ const saysOutOfReach = (text: string): boolean =>
     text,
   )
 
-/** A resposta diz que gravou/criou algo, mas nenhuma alteração foi feita de fato nesta resposta. */
-const claimsWriteWithoutDoing = (message: ChatMessage): boolean =>
-  /\b(registrei|gravei|lancei|lançei|adicionei|criei|salvei|atualizei|editei|apaguei|foram (registrad|gravad|lançad|criad|salv))/i.test(
-    message.text,
-  ) && !message.activities.some((a) => a.ok && !a.running && WRITE_KINDS.includes(a.kind))
-
 export function Message({
+  chatId,
   message,
   pending,
   last,
 }: {
+  chatId: string
   message: ChatMessage
   pending: boolean
   last: boolean
@@ -66,45 +48,37 @@ export function Message({
       </div>
     )
   }
-  const finished = message.activities.filter((a) => !a.running)
-  const done = finished.filter((a) => a.ok)
-  const changes = done.filter((a) => WRITE_KINDS.includes(a.kind))
-  const refused = finished.filter((a) => !a.ok).length
-  const sources = new Set(
-    done.filter((a) => !WRITE_KINDS.includes(a.kind) && a.kind !== 'scope').map((a) => a.target),
-  ).size
+  // Cartões e perguntas aparecem como cartões, não na lista de passos (só se deram erro).
+  const steps = message.activities.filter(
+    (a) => a.kind !== 'scope' && a.kind !== 'ask' && !(a.kind === 'propose' && a.ok),
+  )
   const outOfScope = message.activities.find((a) => a.kind === 'scope') ?? null
   const hidden = hiddenCount(message.activities)
-  const summary = [
-    sources > 0 && `consultou ${sources} ${sources === 1 ? 'fonte' : 'fontes'}`,
-    hidden > 0 && `ocultou ${hidden} ${hidden === 1 ? 'credencial' : 'credenciais'}`,
-    refused > 0 && `${refused} ${refused === 1 ? 'acesso recusado' : 'acessos recusados'}`,
-  ].filter(Boolean)
-  // Enquanto responde, os passos ficam abertos para acompanhar.
-  const stepsOpen = pending || showSteps
+  // Até 5 passos ficam à vista; mais que isso, a lista abre no clique (e sempre enquanto responde).
+  const stepsOpen = pending || showSteps || steps.length <= 5
 
   return (
     <div className="flex flex-col gap-3">
-      {message.activities.some((a) => a.kind !== 'scope') && (
-        <div className="flex flex-col gap-2">
-          <button
-            type="button"
-            onClick={() => setShowSteps(!showSteps)}
-            aria-expanded={stepsOpen}
-            disabled={pending}
-            className="flex items-center gap-1 self-start text-xs text-ink-muted hover:text-ink"
-          >
-            {stepsOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-            {summary.length > 0
-              ? summary.join(' · ')
-              : `${message.activities.length} ${message.activities.length === 1 ? 'passo' : 'passos'}`}
-          </button>
-          {stepsOpen && (
-            <ul className="flex flex-col gap-1 rounded-lg bg-surface-1 px-3 py-2.5 font-mono text-xs">
-              {message.activities.map((a) => (
-                <ActivityLine key={a.id} activity={a} />
+      {steps.length > 0 && (
+        <div className="flex flex-col gap-1">
+          {stepsOpen ? (
+            <ul className="flex flex-col gap-0.5 border-l-2 border-line py-0.5 pl-3 text-[13px]">
+              {steps.map((a) => (
+                <StepLine key={a.id} activity={a} />
               ))}
             </ul>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setShowSteps(true)}
+              className="flex items-center gap-1 self-start text-xs text-ink-muted hover:text-ink"
+            >
+              <ChevronRight size={13} />
+              {steps.length} passos
+              {hidden > 0
+                ? ` · ${hidden} ${hidden === 1 ? 'credencial ocultada' : 'credenciais ocultadas'}`
+                : ''}
+            </button>
           )}
         </div>
       )}
@@ -114,20 +88,11 @@ export function Message({
           className="[&_h1]:text-base [&_h1]:font-semibold [&_h2]:font-semibold [&_pre]:p-3"
         />
       )}
-      {changes.length > 0 && (
-        <div className="flex flex-col gap-1.5 rounded-xl border border-line p-3">
-          <SectionLabel>
-            {changes.length} {changes.length === 1 ? 'alteração' : 'alterações'}
-          </SectionLabel>
-          {changes.map((a) => (
-            <div key={a.id} className="flex min-w-0 items-baseline gap-2.5">
-              <span className="flex-none text-xs text-warn">{ACTIVITY_VERB[a.kind]}</span>
-              <span className="min-w-0 truncate font-mono text-xs" title={a.target}>
-                {a.target}
-              </span>
-            </div>
-          ))}
-        </div>
+      {message.proposals?.map((card) => (
+        <ProposalCard key={card.id} chatId={chatId} card={card} last={last} />
+      ))}
+      {message.question && !pending && (
+        <QuestionButtons chatId={chatId} question={message.question} last={last} />
       )}
       {!pending && (outOfScope || saysOutOfReach(message.text)) && (
         <div className="flex items-center gap-3 rounded-xl border border-line bg-surface-1 py-2.5 pl-2.5 pr-3">
@@ -151,7 +116,6 @@ export function Message({
         </div>
       )}
       {pending && <Progress message={message} />}
-      {!pending && <GuardrailNotice text={message.text} />}
       {message.error && (
         <div
           role="alert"
@@ -179,83 +143,7 @@ export function Message({
           )}
         </div>
       )}
-      {!pending && claimsWriteWithoutDoing(message) && (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center gap-2 rounded-lg border border-warn/40 bg-warn/10 px-3 py-2"
-        >
-          <span className="min-w-0 flex-1 text-warn">
-            A resposta diz que gravou, mas nenhuma alteração foi feita: nada foi salvo.
-          </span>
-          {last && (
-            <Button
-              size="sm"
-              variant="primary"
-              onClick={() =>
-                void useAssistant
-                  .getState()
-                  .send(
-                    'Você disse que gravou, mas não chamou nenhuma ferramenta e nada foi salvo. Grave agora de verdade (para as Horas, todos os dias numa chamada de horas_adicionar_dias) e me diga o resultado.',
-                  )
-              }
-            >
-              Gravar de verdade
-            </Button>
-          )}
-        </div>
-      )}
-      {!pending && (message.text || message.usage) && !message.error && (
-        <ReplyActions message={message} last={last} />
-      )}
-    </div>
-  )
-}
-
-const MARK_LABEL: Record<string, string> = {
-  PERSON_NAME: 'Person name',
-  ADDRESS: 'Address',
-  EMAIL: 'Email',
-  PHONE: 'Phone',
-  IP_ADDRESS: 'IP address',
-  SSN: 'SSN',
-  CREDIT_CARD: 'Credit card',
-  REDACTED: 'PII',
-}
-
-/**
- * O filtro de dados pessoais do OpenRouter (Guardrails, na conta do usuário) trocou
- * partes do texto por marcas como [PERSON_NAME]. Em português ele confunde palavras
- * comuns com nomes, e o modelo deixa de entender a pergunta: avisa e diz onde desligar.
- */
-function GuardrailNotice({ text }: { text: string }) {
-  const marks = guardrailMarks(text)
-  if (marks.length === 0) return null
-  const filters = marks.map((m) => `“${MARK_LABEL[m] ?? m}”`).join(' e ')
-  return (
-    <div
-      role="note"
-      className="flex gap-2.5 rounded-lg border border-warn/40 bg-warn/10 px-3 py-2.5 text-[13px]"
-    >
-      <ShieldAlert size={16} className="mt-0.5 flex-none text-warn" />
-      <div className="flex min-w-0 flex-col gap-1.5">
-        <p>
-          O OpenRouter trocou partes do texto por {marks.map((m) => `[${m}]`).join(', ')}. É o filtro de dados
-          pessoais (Guardrails) da sua conta: em português ele confunde palavras comuns com nomes (como
-          “dezembro” ou o nome do cliente), e o modelo deixa de entender o que você pediu.
-        </p>
-        <p className="text-ink-muted">
-          Desligue o filtro {filters} no OpenRouter (Settings → Privacy → Guardrails, ou Workspaces → Default
-          → Guardrails). Senhas, chaves e tokens continuam protegidos: o app oculta antes de enviar.
-        </p>
-        <a
-          href="https://openrouter.ai/settings/privacy"
-          target="_blank"
-          rel="noreferrer"
-          className="self-start text-xs font-medium text-hue underline underline-offset-2"
-        >
-          Abrir os Guardrails do OpenRouter
-        </a>
-      </div>
+      {!pending && (message.text || last) && !message.error && <ReplyActions message={message} last={last} />}
     </div>
   )
 }
@@ -294,61 +182,102 @@ function Progress({ message }: { message: ChatMessage }) {
   )
 }
 
-/** Ações da resposta: copiar, e na última também tentar de novo, editar e responder rápido. */
+/** Ações da resposta: copiar e, na última, tentar de novo e editar a pergunta. */
 function ReplyActions({ message, last }: { message: ChatMessage; last: boolean }) {
   const [copied, setCopied] = useState(false)
-  const { send, retry, editLast, setDraft } = useAssistant.getState()
+  const { retry, editLast } = useAssistant.getState()
   const copy = async () => {
     await navigator.clipboard.writeText(message.text)
     setCopied(true)
     window.setTimeout(() => setCopied(false), 1500)
   }
-  const confirmQuestion = last && asksConfirmation(message.text)
+  return (
+    <div className="flex items-center gap-1 text-xs text-ink-faint">
+      {message.text && (
+        <IconButton label={copied ? 'Copiado' : 'Copiar resposta'} onClick={() => void copy()}>
+          {copied ? <Check size={13} /> : <Copy size={13} />}
+        </IconButton>
+      )}
+      {last && (
+        <>
+          <IconButton label="Tentar de novo" onClick={() => void retry()}>
+            <RotateCcw size={13} />
+          </IconButton>
+          <IconButton label="Editar a pergunta" onClick={() => editLast()}>
+            <Pencil size={13} />
+          </IconButton>
+        </>
+      )}
+    </div>
+  )
+}
 
+/** Um passo do assistente: feito, rodando ou recusado, com o resultado em cinza. */
+function StepLine({ activity: a }: { activity: AssistantActivity }) {
+  return (
+    <li className="flex min-w-0 items-center gap-2 py-0.5">
+      {a.running ? (
+        <Loader2 size={13} className="flex-none animate-spin text-hue" />
+      ) : a.ok ? (
+        <Check size={13} className="flex-none text-ok" />
+      ) : (
+        <X size={13} className="flex-none text-danger" />
+      )}
+      <span className="min-w-0 truncate" title={a.target}>
+        {stepLabel(a)}
+      </span>
+      {a.detail && (
+        <span
+          className={a.ok ? 'min-w-0 flex-1 truncate text-ink-faint' : 'min-w-0 flex-1 truncate text-danger'}
+          title={a.detail}
+        >
+          {a.detail}
+        </span>
+      )}
+    </li>
+  )
+}
+
+/** "Horas · atividade de Coopanest · 2026-12-15 a 2026-12-22" já se explica; arquivos ganham o verbo. */
+function stepLabel(a: AssistantActivity): string {
+  if (/^(Horas|Propostas|Projetos|Snippets|Tarefas|Snippet|Tarefa|Claude Code|Repositório)\b/.test(a.target))
+    return a.target
+  return `${ACTIVITY_VERB[a.kind] ?? a.kind} ${a.target}`
+}
+
+/** Pergunta com opções: cada botão responde por você. Depois de responder, mostra a escolha. */
+function QuestionButtons({
+  chatId,
+  question,
+  last,
+}: {
+  chatId: string
+  question: NonNullable<ChatMessage['question']>
+  last: boolean
+}) {
   return (
     <div className="flex flex-col gap-2">
-      {confirmQuestion && (
+      <div className="font-medium">{question.text}</div>
+      {question.answered ? (
+        <div className="text-xs text-ink-faint">Respondido: {question.answered}</div>
+      ) : (
         <div className="flex flex-wrap gap-2">
+          {question.options.map((o) => (
+            <Button key={o} disabled={!last} onClick={() => void useAssistant.getState().answer(chatId, o)}>
+              {o}
+            </Button>
+          ))}
           <Button
-            size="sm"
-            variant="primary"
-            icon={<Check size={13} />}
-            onClick={() => void send('Sim, pode seguir.')}
+            variant="ghost"
+            disabled={!last}
+            onClick={() =>
+              document.querySelector<HTMLTextAreaElement>('[data-tool="assistant"] textarea')?.focus()
+            }
           >
-            Sim, pode seguir
-          </Button>
-          <Button size="sm" onClick={() => setDraft('Antes, ajuste: ')}>
-            Ajustar antes
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => void send('Não, pode deixar.')}>
-            Não
+            Outro…
           </Button>
         </div>
       )}
-      <div className="flex items-center gap-1 text-xs text-ink-faint">
-        <IconButton
-          label={copied ? 'Copiado' : 'Copiar resposta'}
-          onClick={() => void copy()}
-          disabled={!message.text}
-        >
-          {copied ? <Check size={13} /> : <Copy size={13} />}
-        </IconButton>
-        {last && (
-          <>
-            <IconButton label="Tentar de novo" onClick={() => void retry()}>
-              <RotateCcw size={13} />
-            </IconButton>
-            <IconButton label="Editar a pergunta" onClick={() => editLast()}>
-              <Pencil size={13} />
-            </IconButton>
-          </>
-        )}
-        {message.usage && (message.usage.inputTokens !== null || message.usage.outputTokens !== null) && (
-          <span className="pl-1">
-            {message.usage.inputTokens ?? '?'} + {message.usage.outputTokens ?? '?'} tokens
-          </span>
-        )}
-      </div>
     </div>
   )
 }

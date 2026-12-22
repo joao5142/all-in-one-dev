@@ -1,4 +1,5 @@
 import type { ToolSet } from 'ai'
+import { appDataTools } from './app-data'
 import { claudeCodeTools } from './claude-code'
 import { createToolContext, type ToolDeps } from './context'
 import { fileTools } from './files'
@@ -27,5 +28,6 @@ export function createAssistantTools(deps: ToolDeps): ToolSet {
     ...claudeCodeTools(ctx),
     ...fileTools(ctx),
     ...hoursTools(ctx),
+    ...appDataTools(ctx),
   }
 }

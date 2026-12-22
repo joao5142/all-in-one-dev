@@ -3,6 +3,7 @@ import { z } from 'zod'
 import {
   BILLING_LABEL as PROPOSAL_BILLING,
   proposalState,
+  type Proposal,
   type ProposalStep,
   proposalTotals,
   STATE_LABEL,
@@ -13,7 +14,7 @@ import { type ToolContext } from './context'
 
 /** Propostas: resumo, estimado x realizado e rascunho novo (nunca altera uma existente). */
 export function proposalTools(ctx: ToolContext): ToolSet {
-  const { hours, proposals, today, run } = ctx
+  const { hours, proposals, today, run, propose } = ctx
   /** Propostas: ler o resumo, comparar com as Horas e criar rascunhos. */
   const proposalTools: ToolSet = !proposals
     ? {}
@@ -145,7 +146,7 @@ export function proposalTools(ctx: ToolContext): ToolSet {
           }),
           execute: (a) =>
             run(
-              'create',
+              'propose',
               `Propostas · rascunho “${a.titulo}”`,
               async () => {
                 const steps: ProposalStep[] = a.etapas.map((e, i) => ({
@@ -155,7 +156,7 @@ export function proposalTools(ctx: ToolContext): ToolSet {
                   hours: e.horas ?? null,
                   amount: a.cobranca === 'por_etapa' ? (e.valor ?? null) : null,
                 }))
-                const p = await proposals.addDraft({
+                const draft: Partial<Proposal> = {
                   title: a.titulo,
                   client: a.cliente,
                   contact: a.contato ?? '',
@@ -169,11 +170,40 @@ export function proposalTools(ctx: ToolContext): ToolSet {
                   ...(a.condicoes?.length ? { terms: a.condicoes.join('\n') } : {}),
                   weeks: a.prazo_semanas ?? null,
                   entryPercent: a.entrada_percentual ?? 0,
-                })
-                const t = proposalTotals(p)
-                return { numero: p.number, situacao: 'Rascunho', horas: t.hours, total: t.total }
+                }
+                const cobranca = { por_hora: 'por hora', valor_fixo: 'valor fixo', por_etapa: 'por etapa' }[
+                  a.cobranca
+                ]
+                return propose(
+                  {
+                    title: 'Criar rascunho de proposta',
+                    subtitle: `${a.cliente} · ${cobranca}`,
+                    action: 'Criar rascunho',
+                    preview: {
+                      type: 'list',
+                      items: [
+                        { label: a.titulo, detail: a.cliente },
+                        ...a.etapas.map((e) => ({
+                          label: e.titulo,
+                          detail: [e.horas ? `${e.horas} h` : '', e.valor ? `R$ ${e.valor}` : '']
+                            .filter(Boolean)
+                            .join(' · '),
+                        })),
+                      ],
+                    },
+                    open: { type: 'proposals' },
+                  },
+                  async () => {
+                    const p = await proposals.addDraft(draft)
+                    const t = proposalTotals(p)
+                    return {
+                      summary: `Rascunho ${p.number} criado${t.hours ? ` · ${t.hours} h` : ''}`,
+                      open: { type: 'proposals' },
+                    }
+                  },
+                )
               },
-              (r) => `rascunho ${r.numero} criado`,
+              () => 'cartão para aprovar',
             ),
         }),
       }

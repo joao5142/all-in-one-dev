@@ -9,6 +9,7 @@ import { AssistantSandbox } from './assistant-sandbox'
 import { buildInstructions, createAssistantModel, describeDay, runAssistant } from './assistant-service'
 import { createAssistantTools } from './assistant-tools'
 import { HoursService } from './hours-service'
+import { ProposalRegistry } from './assistant-proposals'
 import { allowedIntents, gateTools } from '../../shared/assistant-intent'
 
 /** Uma chamada de ferramenta que o "modelo" de mentira vai pedir. */
@@ -84,6 +85,8 @@ describe('assistente (SDK da Vercel + OpenRouter) contra um modelo de mentira', 
 
   const ask = async (question: string, zdr = false, gate = false) => {
     const events: AssistantEvent[] = []
+    const registry = new ProposalRegistry()
+    const proposals: string[] = []
     const activities: AssistantActivity[] = []
     const sandbox = new AssistantSandbox({
       getRoot: () => root,
@@ -103,6 +106,13 @@ describe('assistente (SDK da Vercel + OpenRouter) contra um modelo de mentira', 
           hours: new HoursService(() => root),
           // Cada ação chega ao começar (running) e ao terminar; o teste olha só o resultado.
           onActivity: (a) => void (a.running || activities.push(a)),
+          onProposal: (view, apply) => {
+            const id = registry.add('chat', apply ?? (() => Promise.reject(new Error('interface'))))
+            proposals.push(id)
+            events.push({ type: 'proposal', proposal: { ...view, id } })
+            return id
+          },
+          onQuestion: (question) => events.push({ type: 'question', question }),
         })
         return gate ? gateTools(all, allowedIntents([{ role: 'user', text: question }])) : all
       })(),
@@ -114,7 +124,13 @@ describe('assistente (SDK da Vercel + OpenRouter) contra um modelo de mentira', 
       .flatMap((e) => (e.type === 'text' ? e.delta : []))
       .join('')
       .trim()
-    return { events, activities, text, last: events.at(-1) }
+    // O clique do usuário em cada cartão, na ordem em que apareceram.
+    const applyAll = async () => {
+      const results = []
+      for (const id of proposals) results.push(await registry.apply(id))
+      return results
+    }
+    return { events, activities, text, last: events.at(-1), applyAll, registry, proposals }
   }
 
   /** O que o modelo recebeu de volta da última ferramenta chamada. */
@@ -140,7 +156,7 @@ describe('assistente (SDK da Vercel + OpenRouter) contra um modelo de mentira', 
     ])
     expect(last).toEqual({ type: 'done', usage: { inputTokens: 120, outputTokens: 30 } })
     expect(lastToolResult()).toContain('glosa no demonstrativo')
-    expect(requests[0].tools).toHaveLength(17)
+    expect(requests[0].tools).toHaveLength(25)
     expect(JSON.stringify(requests[0].messages[0])).toContain('Você só pode ALTERAR uma pasta')
   })
 
@@ -156,12 +172,58 @@ describe('assistente (SDK da Vercel + OpenRouter) contra um modelo de mentira', 
       [['apagar', { caminho: 'Notas/guia.md' }]],
       'Pronto.',
     ]
-    const { activities } = await ask('Crie a nota, ajuste e apague a guia.')
-    expect(activities.map((a) => [a.kind, a.ok])).toEqual([['create', true], ['edit', true], ['delete', true]]) // prettier-ignore
+    // O roteiro pede a edição antes de a nota existir: a edição é recusada até a criação ser aplicada.
+    script = [
+      [['criar_arquivo', { caminho: 'Notas/Projetos/ideia.md', conteudo: '# Ideia\nrascunho' }]],
+      [['apagar', { caminho: 'Notas/guia.md' }]],
+      'Propus a nota e apagar a guia.',
+    ]
+    const first = await ask('Crie a nota e apague a guia.')
+    expect(first.activities.map((a) => [a.kind, a.ok])).toEqual([['propose', true], ['propose', true]]) // prettier-ignore
+    // Nada mudou antes do clique.
+    await expect(readFile(path.join(root, 'Notas', 'Projetos', 'ideia.md'), 'utf8')).rejects.toThrow()
+    expect(trashed).toEqual([])
+    expect(lastToolResult()).toContain('NADA foi alterado ainda')
+    const cards = first.events.flatMap((e) => (e.type === 'proposal' ? [e.proposal] : []))
+    expect(cards.map((c) => [c.title, c.action, c.danger ?? false])).toEqual([
+      ['Criar nota', 'Criar nota', false],
+      ['Apagar arquivo', 'Apagar', true],
+    ])
+    expect(cards[0].preview).toMatchObject({ type: 'text', path: 'Notas/Projetos/ideia.md' })
+    // O clique: o app executa.
+    const done = await first.applyAll()
+    expect(done[0]).toMatchObject({ summary: 'Nota criada em Notas/Projetos/ideia.md', canUndo: true })
+    expect(await readFile(path.join(root, 'Notas', 'Projetos', 'ideia.md'), 'utf8')).toBe('# Ideia\nrascunho')
+    expect(trashed).toEqual([path.join(root, 'Notas', 'guia.md')])
+
+    // Editar mostra antes e depois; desfazer volta o texto.
+    script = [
+      [
+        [
+          'editar_trecho',
+          { caminho: 'Notas/Projetos/ideia.md', procurar: 'rascunho', substituir: 'versão final' },
+        ],
+      ],
+      'Propus a mudança.',
+    ]
+    const second = await ask('Ajuste a nota')
+    const edit = second.events.flatMap((e) => (e.type === 'proposal' ? [e.proposal] : []))[0]
+    expect(edit.preview).toEqual({
+      type: 'diff',
+      path: 'Notas/Projetos/ideia.md',
+      lines: [
+        { op: ' ', text: '# Ideia' },
+        { op: '-', text: 'rascunho' },
+        { op: '+', text: 'versão final' },
+      ],
+    })
+    await second.applyAll()
     expect(await readFile(path.join(root, 'Notas', 'Projetos', 'ideia.md'), 'utf8')).toBe(
       '# Ideia\nversão final',
     )
-    expect(trashed).toEqual([path.join(root, 'Notas', 'guia.md')])
+    await second.registry.undo(second.proposals[0])
+    expect(await readFile(path.join(root, 'Notas', 'Projetos', 'ideia.md'), 'utf8')).toBe('# Ideia\nrascunho')
+    await expect(second.registry.apply(second.proposals[0])).rejects.toThrow(/já foi aplicada/)
   })
 
   it('o modelo pedir para sair da pasta não adianta: a ferramenta recusa e nada muda lá fora', async () => {
@@ -194,12 +256,42 @@ describe('assistente (SDK da Vercel + OpenRouter) contra um modelo de mentira', 
       [['horas_adicionar', { projeto: 'Acme Rio', data: '2026-12-14', titulo: 'Ajustes no assistente' }]],
       'Lançado.',
     ]
-    const { activities } = await ask('Lança no Acme de hoje: ajustes no assistente')
-    expect(activities[0]).toMatchObject({ kind: 'hours', ok: true })
+    const { activities, events, applyAll, registry, proposals } = await ask(
+      'Lança no Acme de hoje: ajustes no assistente',
+    )
+    expect(activities[0]).toMatchObject({ kind: 'propose', ok: true })
+    expect(await hours.getMonth(project.id, '2026-12')).toEqual([])
+    const card = events.flatMap((e) => (e.type === 'proposal' ? [e.proposal] : []))[0]
+    expect(card).toMatchObject({
+      title: 'Lançar nas Horas · Acme Rio',
+      action: 'Gravar',
+      subtitle: 'seg 14/12 · 1 dia',
+    })
+    expect(card.preview).toEqual({
+      type: 'hours',
+      rows: [{ data: 'seg 14/12', horas: null, titulo: 'Ajustes no assistente' }],
+    })
+    await applyAll()
     expect((await hours.getMonth(project.id, '2026-12'))[0]).toMatchObject({
       title: 'Ajustes no assistente',
       origin: 'assistant',
     })
+    // Desfazer tira o lançamento.
+    await registry.undo(proposals[0])
+    expect(await hours.getMonth(project.id, '2026-12')).toEqual([])
+  })
+
+  it('pergunta com opções encerra a resposta e vira botões', async () => {
+    script = [
+      [['perguntar', { pergunta: 'Qual projeto?', opcoes: ['Coopanest', 'Cooperativa Sul'] }]],
+      'não devia chegar aqui',
+    ]
+    const { events, last } = await ask('fecha as horas do coop')
+    expect(events.find((e) => e.type === 'question')).toMatchObject({
+      question: { text: 'Qual projeto?', options: ['Coopanest', 'Cooperativa Sul'] },
+    })
+    expect(requests).toHaveLength(1)
+    expect(last).toMatchObject({ type: 'done' })
   })
 
   it('toda chamada leva a política de dados: sem coleta de dados', async () => {
@@ -225,7 +317,7 @@ describe('assistente (SDK da Vercel + OpenRouter) contra um modelo de mentira', 
     expect(offered).not.toContain('apagar')
     expect(offered).not.toContain('criar_arquivo')
     expect(offered).not.toContain('substituir_arquivo')
-    expect(activities.some((a) => a.kind === 'delete' && a.ok)).toBe(false)
+    expect(activities.some((a) => a.kind === 'propose')).toBe(false)
     expect(await readFile(path.join(root, 'Notas', 'guia.md'), 'utf8')).toContain('Fluxo da guia')
     expect(trashed).toEqual([])
   })

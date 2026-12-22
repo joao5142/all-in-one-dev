@@ -360,14 +360,39 @@ export class AssistantSandbox {
     await fs.rename(tmp, abs)
   }
 
-  /** Cria um arquivo novo. Falha se já existir (para não sobrescrever sem querer). */
-  async create(input: unknown, content: unknown): Promise<{ path: string; bytes: number }> {
+  // Cada alteração tem um "conferir" que valida tudo sem mexer no disco: o
+  // assistente propõe com ele (o cartão mostra o resultado) e o app só grava
+  // depois do clique, chamando o método que altera (que confere tudo de novo).
+
+  /** Confere a criação de um arquivo novo, sem gravar. */
+  async checkCreate(input: unknown, content: unknown): Promise<{ path: string; bytes: number }> {
     const { rel, abs } = await this.locateForWrite(input, 'conteúdo')
     if (typeof content !== 'string') throw new SandboxError('Conteúdo inválido.')
     AssistantSandbox.assertWritableFile(rel, content)
     if (await this.stat(abs)) throw new SandboxError(`"${rel}" já existe. Use editar ou substituir.`)
-    await this.writeAtomic(abs, content)
     return { path: rel, bytes: Buffer.byteLength(content, 'utf8') }
+  }
+
+  /** Cria um arquivo novo. Falha se já existir (para não sobrescrever sem querer). */
+  async create(input: unknown, content: unknown): Promise<{ path: string; bytes: number }> {
+    const checked = await this.checkCreate(input, content)
+    const { abs } = await this.locateForWrite(checked.path, 'conteúdo')
+    await this.writeAtomic(abs, content as string)
+    return checked
+  }
+
+  /** Confere a troca de todo o conteúdo; devolve o texto atual para o cartão mostrar o antes e depois. */
+  async checkOverwrite(
+    input: unknown,
+    content: unknown,
+  ): Promise<{ path: string; bytes: number; before: string }> {
+    const { rel, abs } = await this.locateForWrite(input, 'conteúdo')
+    if (typeof content !== 'string') throw new SandboxError('Conteúdo inválido.')
+    AssistantSandbox.assertWritableFile(rel, content)
+    if (!(await this.stat(abs))?.isFile()) throw new SandboxError(`Arquivo não encontrado: "${rel}".`)
+    const current = await this.read(rel)
+    if (current.truncated) throw new SandboxError('Arquivo grande demais para substituir pelo assistente.')
+    return { path: rel, bytes: Buffer.byteLength(content, 'utf8'), before: current.content }
   }
 
   /** Troca todo o conteúdo de um arquivo existente. */
@@ -381,11 +406,15 @@ export class AssistantSandbox {
     return { path: rel, bytes: Buffer.byteLength(content, 'utf8') }
   }
 
-  /** Troca um trecho exato, que precisa aparecer uma única vez no arquivo. */
-  async edit(input: unknown, find: unknown, replace: unknown): Promise<{ path: string }> {
+  /** Confere a troca de um trecho e devolve o texto antes e depois, sem gravar. */
+  async checkEdit(
+    input: unknown,
+    find: unknown,
+    replace: unknown,
+  ): Promise<{ path: string; before: string; after: string }> {
     if (typeof find !== 'string' || !find || typeof replace !== 'string')
       throw new SandboxError('Trecho inválido.')
-    const { rel, abs } = await this.locateForWrite(input, 'conteúdo')
+    const { rel } = await this.locateForWrite(input, 'conteúdo')
     const current = await this.read(rel)
     if (current.truncated) throw new SandboxError('Arquivo grande demais para editar por trecho.')
     const count = current.content.split(find).length - 1
@@ -393,22 +422,35 @@ export class AssistantSandbox {
       throw new SandboxError('O trecho a trocar não foi encontrado. Leia o arquivo e copie o trecho exato.')
     if (count > 1)
       throw new SandboxError(`O trecho aparece ${count} vezes. Inclua mais contexto para ficar único.`)
-    const next = current.content.replace(find, () => replace)
-    AssistantSandbox.assertWritableFile(rel, next)
+    const after = current.content.replace(find, () => replace)
+    AssistantSandbox.assertWritableFile(rel, after)
+    return { path: rel, before: current.content, after }
+  }
+
+  /** Troca um trecho exato, que precisa aparecer uma única vez no arquivo. */
+  async edit(input: unknown, find: unknown, replace: unknown): Promise<{ path: string }> {
+    const { path: rel, after } = await this.checkEdit(input, find, replace)
+    const { abs } = await this.locateForWrite(rel, 'conteúdo')
     await this.keepVersion(rel, abs)
-    await this.writeAtomic(abs, next)
+    await this.writeAtomic(abs, after)
+    return { path: rel }
+  }
+
+  async checkFolder(input: unknown): Promise<{ path: string }> {
+    const { rel, abs } = await this.locateForWrite(input, 'conteúdo')
+    if (await this.stat(abs)) throw new SandboxError(`"${rel}" já existe.`)
     return { path: rel }
   }
 
   async makeFolder(input: unknown): Promise<{ path: string }> {
-    const { rel, abs } = await this.locateForWrite(input, 'conteúdo')
-    if (await this.stat(abs)) throw new SandboxError(`"${rel}" já existe.`)
+    const { path: rel } = await this.checkFolder(input)
+    const { abs } = await this.locateForWrite(rel, 'conteúdo')
     await fs.mkdir(abs, { recursive: true })
     return { path: rel }
   }
 
-  /** Move ou renomeia dentro da biblioteca. Nunca sobrescreve o destino. */
-  async move(from: unknown, to: unknown): Promise<{ from: string; to: string }> {
+  /** Confere mover ou renomear, sem mexer. */
+  async checkMove(from: unknown, to: unknown): Promise<{ from: string; to: string; isDir: boolean }> {
     const source = await this.locateForWrite(from, 'estrutura')
     const target = await this.locateForWrite(to, 'conteúdo')
     const stat = await this.stat(source.abs)
@@ -417,9 +459,27 @@ export class AssistantSandbox {
     if (isInside(source.abs, target.abs))
       throw new SandboxError('Não dá para mover uma pasta para dentro dela mesma.')
     if (stat.isFile()) AssistantSandbox.assertWritableFile(target.rel, '')
+    return { from: source.rel, to: target.rel, isDir: stat.isDirectory() }
+  }
+
+  /** Move ou renomeia dentro da biblioteca. Nunca sobrescreve o destino. */
+  async move(from: unknown, to: unknown): Promise<{ from: string; to: string }> {
+    const checked = await this.checkMove(from, to)
+    const source = await this.locateForWrite(checked.from, 'estrutura')
+    const target = await this.locateForWrite(checked.to, 'conteúdo')
     await fs.mkdir(path.dirname(target.abs), { recursive: true })
     await fs.rename(source.abs, target.abs)
-    return { from: source.rel, to: target.rel }
+    return { from: checked.from, to: checked.to }
+  }
+
+  /** Confere o que vai para a lixeira, sem apagar. */
+  async checkRemove(
+    input: unknown,
+  ): Promise<{ path: string; isDir: boolean; bytes: number; modified: number }> {
+    const { rel, abs } = await this.locateForWrite(input, 'estrutura')
+    const stat = await this.stat(abs)
+    if (!stat) throw new SandboxError(`Não encontrado: "${rel}".`)
+    return { path: rel, isDir: stat.isDirectory(), bytes: stat.size, modified: stat.mtimeMs }
   }
 
   /** Manda arquivo ou pasta para a lixeira do sistema (dá para recuperar). */
