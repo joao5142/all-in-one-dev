@@ -126,6 +126,8 @@ export type AssistantEvent =
   | { type: 'activity'; activity: AssistantActivity }
   | { type: 'proposal'; proposal: ProposalView }
   | { type: 'question'; question: AssistantQuestion }
+  /** A resposta pode não se apoiar no que as ferramentas leram. */
+  | { type: 'warning'; message: string }
   | { type: 'done'; usage: AssistantUsage }
   | { type: 'error'; message: string }
 

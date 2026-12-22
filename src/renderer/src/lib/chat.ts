@@ -23,6 +23,8 @@ export interface ChatMessage extends ChatTurn {
   proposals?: ProposalCardState[]
   /** Pergunta com opções (botões) no fim da resposta. */
   question?: AssistantQuestion & { answered?: string }
+  /** Avisos do app sobre a resposta (ex.: trechos que nenhuma ferramenta leu). */
+  warnings?: string[]
 }
 
 export interface ProposalCardState extends ProposalView {
@@ -50,6 +52,8 @@ export function applyEvent(m: ChatMessage, event: AssistantEvent): ChatMessage {
       return { ...m, proposals: [...(m.proposals ?? []), { ...event.proposal, status: 'pending' }] }
     case 'question':
       return { ...m, question: event.question }
+    case 'warning':
+      return { ...m, warnings: [...(m.warnings ?? []), event.message] }
     case 'activity':
       // Uma ação chega duas vezes: ao começar (running) e ao terminar, com o mesmo id.
       return {

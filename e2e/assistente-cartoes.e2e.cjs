@@ -29,7 +29,13 @@ async function fake(app, page) {
         send({ type: 'activity', activity: { id, kind, target, detail, ok: true } })
       }
       setTimeout(() => {
-        if (/snippet/i.test(last)) {
+        if (/inventa/.test(last)) {
+          send({ type: 'text', delta: '14/12: commit sobre "Ajustes na UI do dashboard".' })
+          send({
+            type: 'warning',
+            message: 'Nesta resposta nenhum commit nem sessão do Claude Code foi lido.',
+          })
+        } else if (/snippet/i.test(last)) {
           send({ type: 'text', delta: 'Propus guardar o comando como snippet.' })
           send({
             type: 'proposal',
@@ -207,6 +213,11 @@ async function fake(app, page) {
   await tool.locator('button:has-text("Cancelar")').last().click()
   await page.waitForTimeout(200)
   ok('cancelar', (await tool.locator('text=Cancelado: Lançar nas Horas').count()) === 1)
+
+  // Aviso de resposta sem apoio nas ferramentas
+  await ask('inventa umas horas')
+  ok('aviso de dados não lidos', (await tool.locator('[aria-label="Aviso sobre a resposta"]').count()) === 1)
+  await page.screenshot({ path: OUT + '/5-aviso.png' })
 
   // Cabeçalho: só a troca de modelo
   ok('cabeçalho sem os chips de alcance', (await page.locator('text=só a biblioteca').count()) === 0)
