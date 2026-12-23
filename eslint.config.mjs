@@ -9,6 +9,7 @@ import prettier from 'eslint-config-prettier'
 const SHELL_INTERNALS = [
   '@/app/*',
   '!@/app/nav-store',
+  '!@/app/menu-store',
   '!@/app/settings-nav',
   '!@/app/tool-context',
   '!@/app/tools',
@@ -200,7 +201,7 @@ export default tseslint.config(
     },
     {
       group: SHELL_INTERNALS,
-      message: 'Do app/ use só a navegação (nav-store, settings-nav, tool-context, tools).',
+      message: 'Do app/ use só a navegação (nav-store, menu-store, settings-nav, tool-context, tools).',
     },
   ]),
   // platform/: serviços do app inteiro (biblioteca de arquivos, aparência).
@@ -208,7 +209,7 @@ export default tseslint.config(
     { group: ['@/features', '@/features/*'], message: 'platform/ não conhece as ferramentas.' },
     {
       group: SHELL_INTERNALS,
-      message: 'Do app/ use só a navegação (nav-store, settings-nav, tool-context, tools).',
+      message: 'Do app/ use só a navegação (nav-store, menu-store, settings-nav, tool-context, tools).',
     },
   ]),
   // features/: cada ferramenta só usa outra pelo index.ts dela (a API pública).
@@ -220,7 +221,7 @@ export default tseslint.config(
     },
     {
       group: SHELL_INTERNALS,
-      message: 'Do app/ use só a navegação (nav-store, settings-nav, tool-context, tools).',
+      message: 'Do app/ use só a navegação (nav-store, menu-store, settings-nav, tool-context, tools).',
     },
   ]),
   ...rendererLayer('src/renderer/src/app/**/*.{ts,tsx}', [

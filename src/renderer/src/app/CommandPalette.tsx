@@ -10,6 +10,7 @@ import { flattenFiles, useLibrary } from '@/platform/library/library-store'
 import { useAllSnippets } from '@/features/code'
 import { useTimer } from '@/features/focus'
 import { useNav } from './nav-store'
+import { useMenu } from './menu-store'
 import { TOOLS, toolByArea } from './tools'
 
 /** Áreas de texto cujo conteúdo a paleta procura (e a extensão dos arquivos). */
@@ -59,6 +60,7 @@ function PaletteBody() {
   const setPalette = useNav((s) => s.setPalette)
   const trees = useLibrary((s) => s.trees)
   const snippets = useAllSnippets()
+  const hidden = useMenu((s) => s.hidden)
   const [query, setQuery] = useState('')
   const [index, setIndex] = useState(0)
   const [content, setContent] = useState<Array<{ area: LibraryArea; entries: LibraryEntry[] }>>([])
@@ -85,7 +87,7 @@ function PaletteBody() {
         id: `tool-${t.id}`,
         group: 'Ferramentas',
         label: t.label,
-        hint: t.shortcut,
+        hint: hidden.includes(t.id) ? ['Fora do menu', t.shortcut].filter(Boolean).join(' · ') : t.shortcut,
         run: () => nav.go(t.id),
       })),
       ...LIBRARY_AREAS.flatMap((area) =>
@@ -143,7 +145,7 @@ function PaletteBody() {
       perGroup.set(i.group, n)
       return n <= 8
     })
-  }, [query, trees, snippets, content])
+  }, [query, trees, snippets, content, hidden])
 
   useEffect(() => setIndex(0), [query])
   useEffect(() => {
