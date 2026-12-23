@@ -38,6 +38,7 @@ import type {
   MonthInfo,
   ProjectInput,
 } from './hours'
+import type { EmailAccount, EmailAccountInput, EmailList, EmailMessage, EmailServerGuess } from './email'
 import type { TransferState } from './transfer'
 import type {
   HoursUpdateDraft,
@@ -106,6 +107,15 @@ export const IPC = {
 
   docsExportPdf: 'docs:export-pdf',
   docsImportLegacy: 'docs:import-legacy',
+  emailAccounts: 'email:accounts',
+  emailGuess: 'email:guess',
+  emailTest: 'email:test',
+  emailSave: 'email:save',
+  emailRemove: 'email:remove',
+  emailList: 'email:list',
+  emailRead: 'email:read',
+  emailSaveAttachment: 'email:save-attachment',
+  emailAppPasswords: 'email:app-passwords',
   transferState: 'transfer:state',
   transferStart: 'transfer:start',
   transferStop: 'transfer:stop',
@@ -319,6 +329,22 @@ export interface DevSuiteApi {
      * só lê dela, e pula o que já foi importado. `null` se cancelado.
      */
     importLegacy(): Promise<LegacyImportResult | null>
+  }
+  /** E-mail por IMAP, só leitura. */
+  email: {
+    accounts(): Promise<EmailAccount[]>
+    /** Descobre o servidor pelo endereço. `null` se não der. */
+    guess(email: string): Promise<EmailServerGuess | null>
+    /** Conecta sem guardar nada; devolve o total de mensagens. */
+    test(input: EmailAccountInput): Promise<number>
+    save(input: EmailAccountInput): Promise<{ account: EmailAccount; secure: boolean }>
+    remove(id: string): Promise<void>
+    list(options: { accountId?: string; limit?: number; search?: string }): Promise<EmailList>
+    read(accountId: string, uid: number): Promise<EmailMessage>
+    /** Pergunta onde salvar. Devolve o caminho, ou `null` se cancelado. */
+    saveAttachment(accountId: string, uid: number, index: number): Promise<string | null>
+    /** Abre a página de senhas de app do Google no navegador. */
+    openAppPasswords(): Promise<void>
   }
   /** Transferir arquivos pela rede local (WebRTC Direct). */
   transfer: {
