@@ -34,9 +34,10 @@ const nav = (page, name) =>
   await page.getByRole('button', { name: 'Nova proposta' }).first().click()
   await page.waitForTimeout(300)
   const T = '[data-tool="proposals"] '
-  await page.locator(T + 'input[placeholder^="Ex.: Portal"]').fill('Portal do cooperado · módulo de guias')
-  await page.locator(T + 'label:has-text("Cliente") input').fill('Acme Rio')
-  await page.locator(T + 'label:has-text("A quem vai") input').fill('A/C: Financeiro')
+  const tool = page.locator('div[data-tool="proposals"]')
+  await tool.getByLabel('Título', { exact: true }).fill('Portal do cooperado · módulo de guias')
+  await tool.getByLabel('Cliente', { exact: true }).fill('Acme Rio')
+  await tool.getByLabel('A quem vai').fill('A/C: Financeiro')
   const money = page.locator(T + 'label:has-text("Valor por hora") input')
   await money.fill('160')
   await money.blur()
@@ -53,35 +54,32 @@ const nav = (page, name) =>
     ['Homologação e implantação', 'Testes com 3 cooperados e deploy', '40'],
   ]
   for (let i = 0; i < steps.length; i++) {
-    if (i > 0) await page.locator(T + 'tfoot button:has-text("Etapa")').click()
+    if (i > 0) await tool.getByRole('group', { name: 'Total' }).getByRole('button', { name: 'Etapa' }).click()
     await page.getByLabel(`Título da etapa ${i + 1}`).fill(steps[i][0])
     await page.getByLabel(`Descrição da etapa ${i + 1}`).fill(steps[i][1])
     const h = page.getByLabel(`Horas da etapa ${i + 1}`)
     await h.fill(steps[i][2])
     await h.blur()
   }
-  await page
-    .locator(T + 'label:has-text("Contexto") textarea')
+  await tool
+    .getByLabel('Contexto')
     .fill('O financeiro gasta cerca de dois dias por mês conferindo guias à mão.')
-  await page
-    .locator(T + 'label:has-text("Fora do escopo (um item") textarea')
+  await tool.getByRole('button', { name: 'Editar fora do escopo' }).click()
+  await tool
+    .getByLabel('Fora do escopo (um item por linha)')
     .fill('App mobile do cooperado\nIntegração com o sistema contábil')
   await page.waitForTimeout(900)
   ok(
     'total = 240 h × R$ 160',
-    await page
-      .locator(T + 'tfoot')
+    await tool
+      .getByRole('group', { name: 'Total' })
       .innerText()
       .then((t) => t.includes('240 h') && t.includes('R$ 38.400,00')),
   )
   ok(
-    'resumo mostra entrada de 30%',
-    (
-      await page
-        .locator(T + 'aside dl')
-        .last()
-        .innerText()
-    ).includes('R$ 11.520,00'),
+    'folha e painel mostram a entrada de 30%',
+    (await tool.getByRole('group', { name: 'Folha da proposta' }).innerText()).includes('R$ 11.520,00') &&
+      (await tool.locator('aside').innerText()).includes('4 parcelas de R$ 6.720,00'),
   )
   const file = path.join(root, 'Propostas/propostas.json')
   ok(
@@ -99,11 +97,22 @@ const nav = (page, name) =>
   ok('PDF gerado', fs.existsSync(OUT + '/proposta.pdf') && fs.statSync(OUT + '/proposta.pdf').size > 5000)
 
   // fluxo
-  await page.getByRole('button', { name: 'Marcar como enviada' }).click()
-  await page.waitForTimeout(200)
-  await page.getByRole('button', { name: 'Marcar como aprovada' }).click()
+  await tool.getByRole('button', { name: 'Todas' }).click()
   await page.waitForTimeout(300)
-  await page.locator('dialog[open] button:has-text("Aprovar")').click()
+  await page.screenshot({ path: OUT + '/2b-lista.png' })
+  ok(
+    'na lista, o rascunho está pronto para enviar',
+    /Rascunhos[\s\S]*Pronta para enviar/.test(await tool.innerText()),
+  )
+  await tool.getByRole('button', { name: 'Marcar enviada' }).click()
+  await page.waitForTimeout(200)
+  ok(
+    'passa para "esperando resposta"',
+    /Esperando resposta[\s\S]*Vence em 30 dias/.test(await tool.innerText()),
+  )
+  await tool.getByRole('button', { name: 'Aprovou' }).click()
+  await page.waitForTimeout(300)
+  await page.locator('dialog[open] button:has-text("Aprovou")').click()
   await page.waitForTimeout(3500)
   const saved = JSON.parse(fs.readFileSync(file, 'utf8')).proposals[0]
   ok(
@@ -111,7 +120,8 @@ const nav = (page, name) =>
     saved.status === 'approved' && fs.existsSync(path.join(root, 'Propostas', saved.approvedPdf)),
     saved.approvedPdf,
   )
-  ok('aprovada trava a edição', await page.locator(T + 'input[placeholder^="Ex.: Portal"]').isDisabled())
+  await tool.getByRole('button', { name: /^Portal do cooperado/ }).click()
+  ok('aprovada trava a edição', await tool.getByLabel('Título', { exact: true }).isDisabled())
   await page.getByRole('button', { name: 'Criar projeto nas Horas' }).click()
   await page.waitForTimeout(800)
   const hours = JSON.parse(fs.readFileSync(path.join(root, 'Horas/horas.json'), 'utf8'))
@@ -134,7 +144,11 @@ const nav = (page, name) =>
   await nav(page, 'Propostas')
   await page.waitForTimeout(500)
   // por etapa + duplicar
-  await page.getByRole('button', { name: 'Duplicar como nova' }).click()
+  await tool.getByRole('button', { name: 'Todas' }).click()
+  await tool.getByText('0 de 240 h').waitFor()
+  ok('a aprovada mostra as horas gastas no projeto', true)
+  await tool.getByRole('button', { name: /^Portal do cooperado/ }).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Duplicar como nova' }).click()
   await page.waitForTimeout(300)
   await page.locator(T + '[role="radio"]:has-text("Por etapa")').click()
   const v = page.getByLabel('Valor da etapa 1')
@@ -161,10 +175,72 @@ const nav = (page, name) =>
   await page.waitForTimeout(600)
   ok(
     'reabrindo: as 2 propostas estão na lista',
-    (await page
-      .locator(T + 'aside button[aria-current], ' + T + 'aside button:has-text("Acme Rio")')
-      .count()) >= 2,
+    (await page.locator(T + 'li button:has-text("Acme Rio")').count()) === 2,
   )
+
+  // As outras situações, com datas de verdade, nos dois temas
+  await page.evaluate(async () => {
+    const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10)
+    const step = { id: 's', title: 'Etapa', description: '', hours: 100, amount: null }
+    const base = { billing: 'hourly', hourlyRate: 264, steps: [step], issuedAt: day(-27) }
+    const file = await window.api.proposals.load()
+    await window.api.proposals.save({
+      version: 1,
+      proposals: [
+        ...file.proposals,
+        {
+          ...base,
+          id: 'x1',
+          number: '2026-013',
+          title: 'Aplicativo de vistorias',
+          client: 'Horus',
+          status: 'sent',
+          validUntil: day(3),
+        },
+        {
+          ...base,
+          id: 'x2',
+          number: '2026-012',
+          title: 'Site',
+          client: 'Souza',
+          status: 'sent',
+          validUntil: day(-9),
+        },
+        {
+          ...base,
+          id: 'x3',
+          number: '2026-010',
+          title: '',
+          client: 'Souza',
+          status: 'draft',
+          hourlyRate: 96,
+        },
+      ],
+    })
+  })
+  await page.reload()
+  await page.waitForTimeout(1500)
+  const list = page.locator('div[data-tool="proposals"]')
+  ok(
+    'a que vence logo é avisada',
+    await list.getByText('Vence em 3 dias').evaluate((e) => /warn/.test(e.className)),
+  )
+  ok('diz o que falta no rascunho', (await list.getByText('Falta o título').count()) === 1)
+  await list.getByRole('button', { name: /1 encerrada/ }).click()
+  await list.getByRole('button', { name: 'Renovar por 30 dias' }).click()
+  await page.waitForTimeout(200)
+  ok(
+    'vencida renovada volta a esperar resposta',
+    (await list.getByRole('button', { name: 'Aprovou' }).count()) === 2,
+  )
+  await page.screenshot({ path: OUT + '/5-lista.png' })
+  await page.evaluate(() => (document.documentElement.dataset.theme = 'papel'))
+  await page.waitForTimeout(300)
+  await page.screenshot({ path: OUT + '/6-lista-papel.png' })
+  await list.getByRole('button', { name: /^Aplicativo de vistorias/ }).click()
+  await page.waitForTimeout(300)
+  await page.screenshot({ path: OUT + '/7-folha-papel.png' })
+  await page.evaluate(() => (document.documentElement.dataset.theme = 'grafite'))
 
   // ---------- Utilitários
   await nav(page, 'Código')
