@@ -13,7 +13,7 @@ const MODES: Array<[DocsMode, string, string]> = [
 export function ModeSwitch() {
   const mode = useDocs((s) => s.mode)
   return (
-    <div role="group" aria-label="Modo" className="flex h-8 overflow-hidden rounded-lg border border-line">
+    <div role="group" aria-label="Modo" className="flex flex-none gap-0.5 rounded-lg bg-surface-2 p-0.5">
       {MODES.map(([id, label, hint]) => (
         <button
           key={id}
@@ -22,8 +22,8 @@ export function ModeSwitch() {
           title={hint}
           onClick={() => useDocs.getState().setMode(id)}
           className={cn(
-            'h-full whitespace-nowrap px-3 text-[13px]',
-            mode === id ? 'bg-surface-2 font-semibold text-ink' : 'text-ink-muted hover:text-ink',
+            'h-6 whitespace-nowrap rounded-md px-2 text-xs font-medium',
+            mode === id ? 'bg-surface-1 text-ink shadow-xs' : 'text-ink-muted hover:text-ink',
           )}
         >
           {label}

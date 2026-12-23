@@ -31,6 +31,7 @@ import { DOC_TYPES, typeInfo, type DocTypeInfo } from './doc-types'
 import { loadAsset, resolveTarget } from './doc-render'
 import { deleteDoc, renameDoc, titleOf } from './doc-actions'
 import { useDocs } from './docs-store'
+import { ModeSwitch } from './DocsChrome'
 import { Popover, StatusDot, TypeBadge } from './parts'
 
 const AREA = 'docs'
@@ -51,7 +52,7 @@ interface DocBarProps {
   onAttach: () => void
 }
 
-/** Uma linha só: lista, tipo, título, status e os botões Estrutura, Anexos e Detalhes. */
+/** Uma linha só: lista, tipo, status, modo e os botões Estrutura, Anexos e Detalhes. */
 export function DocBar({
   path,
   template,
@@ -84,30 +85,32 @@ export function DocBar({
   const missing = structure?.items.filter((i) => i.state === 'missing').length ?? 0
 
   return (
-    <div className="flex flex-none items-center gap-2 border-b border-line px-4 py-2">
+    <div className="flex flex-none flex-wrap items-center gap-x-1.5 gap-y-2 border-b border-line px-3 py-2">
       {!focus && (
         <IconButton
           label={listOpen ? 'Esconder a lista (Ctrl+B)' : 'Mostrar a lista (Ctrl+B)'}
           aria-pressed={listOpen}
-          className={cn('h-8 w-8', listOpen && 'border border-line bg-surface-2 text-ink')}
+          className={cn('h-8 w-8 flex-none', listOpen && 'border border-line bg-surface-2 text-ink')}
           onClick={() => useDocs.getState().toggleList()}
         >
           <PanelLeft size={16} />
         </IconButton>
       )}
       <TypeBadge type={meta.type} />
-      <button
-        type="button"
-        title="Renomear (o título é o nome do arquivo)"
-        onClick={() => void renameDoc(path)}
-        className="min-w-0 truncate rounded-sm px-1 text-left text-[13px] font-semibold hover:bg-surface-2"
-      >
-        {title}
-      </button>
+      {focus && (
+        <button
+          type="button"
+          title="Renomear (o título é o nome do arquivo)"
+          onClick={() => void renameDoc(path)}
+          className="min-w-0 truncate rounded-sm px-1 text-left text-[13px] font-semibold hover:bg-surface-2"
+        >
+          {title}
+        </button>
+      )}
 
       <label className="relative flex h-7 flex-none items-center gap-1.5 rounded-lg border border-line bg-surface-1 pl-2.5 pr-1.5 text-xs font-medium hover:border-ink-faint">
         <StatusDot status={meta.status} />
-        <span>{meta.status}</span>
+        <span className="whitespace-nowrap">{STATUS_LABEL[meta.status]}</span>
         <ChevronDown size={12} className="text-ink-faint" />
         <select
           aria-label="Status do documento"
@@ -119,201 +122,206 @@ export function DocBar({
         >
           {DOC_STATUSES.map((s) => (
             <option key={s} value={s}>
-              {s} · {STATUS_LABEL[s]}
+              {STATUS_LABEL[s]}
             </option>
           ))}
         </select>
       </label>
-      <span className="flex-1" />
-
-      <Popover
-        title={structure ? `Estrutura do ${typeInfo(meta.type).label}` : 'Seções do documento'}
-        label={
-          structure
-            ? `Estrutura ${structure.filled} de ${structure.items.length}`
-            : `Seções ${sections.length}`
-        }
-      >
-        {(close) => (
-          <div className="flex flex-col gap-1.5">
-            <div className="text-xs font-semibold text-ink-faint">
-              {structure
-                ? `Estrutura do ${typeInfo(meta.type).label} · clique para ir à seção`
-                : 'Seções · clique para ir'}
+      <ModeSwitch />
+      <div className="ml-auto flex items-center gap-1.5">
+        <Popover
+          title={structure ? `Estrutura do ${typeInfo(meta.type).label}` : 'Seções do documento'}
+          label={
+            structure
+              ? `Estrutura ${structure.filled} de ${structure.items.length}`
+              : `Seções ${sections.length}`
+          }
+        >
+          {(close) => (
+            <div className="flex flex-col gap-1.5">
+              <div className="text-xs font-semibold text-ink-faint">
+                {structure
+                  ? `Estrutura do ${typeInfo(meta.type).label} · clique para ir à seção`
+                  : 'Seções · clique para ir'}
+              </div>
+              {(structure?.items ?? []).map((item, i) => (
+                <StructureRow key={`t${i}`} item={item} onClick={() => goto(item, close)} />
+              ))}
+              {structure && structure.others.length > 0 && (
+                <div className="pt-1.5 text-xs font-semibold text-ink-faint">Outras seções</div>
+              )}
+              {(structure
+                ? structure.others
+                : sections.map<StructureItem>((s) => ({
+                    title: s.title,
+                    state: s.body ? 'filled' : 'empty',
+                    line: s.line,
+                  }))
+              ).map((item, i) => (
+                <StructureRow key={`o${i}`} item={item} plain onClick={() => goto(item, close)} />
+              ))}
+              {!structure && sections.length === 0 && (
+                <p className="text-ink-muted">Nenhum título “## …” ainda.</p>
+              )}
+              {structure && missing > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const s = useDocs.getState()
+                    s.setBody(insertMissingSections(template!, s.body, title, s.meta.author))
+                    close()
+                  }}
+                  className="flex items-center gap-1 pt-1 text-left text-xs text-hue hover:underline"
+                >
+                  <Plus size={12} />
+                  {missing === 1 ? 'Inserir a seção que falta' : `Inserir as ${missing} seções que faltam`}
+                </button>
+              )}
+              {structure && (
+                <p className="border-t border-line pt-2 text-[11px] leading-snug text-ink-faint">
+                  Marcada: já tem texto seu. Vazia: ainda está com o texto do modelo. Tracejada: não está no
+                  documento.
+                </p>
+              )}
             </div>
-            {(structure?.items ?? []).map((item, i) => (
-              <StructureRow key={`t${i}`} item={item} onClick={() => goto(item, close)} />
-            ))}
-            {structure && structure.others.length > 0 && (
-              <div className="pt-1.5 text-xs font-semibold text-ink-faint">Outras seções</div>
-            )}
-            {(structure
-              ? structure.others
-              : sections.map<StructureItem>((s) => ({
-                  title: s.title,
-                  state: s.body ? 'filled' : 'empty',
-                  line: s.line,
-                }))
-            ).map((item, i) => (
-              <StructureRow key={`o${i}`} item={item} plain onClick={() => goto(item, close)} />
-            ))}
-            {!structure && sections.length === 0 && (
-              <p className="text-ink-muted">Nenhum título “## …” ainda.</p>
-            )}
-            {structure && missing > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  const s = useDocs.getState()
-                  s.setBody(insertMissingSections(template!, s.body, title, s.meta.author))
-                  close()
-                }}
-                className="flex items-center gap-1 pt-1 text-left text-xs text-hue hover:underline"
-              >
-                <Plus size={12} />
-                {missing === 1 ? 'Inserir a seção que falta' : `Inserir as ${missing} seções que faltam`}
-              </button>
-            )}
-            {structure && (
-              <p className="border-t border-line pt-2 text-[11px] leading-snug text-ink-faint">
-                Marcada: já tem texto seu. Vazia: ainda está com o texto do modelo. Tracejada: não está no
-                documento.
-              </p>
-            )}
-          </div>
-        )}
-      </Popover>
+          )}
+        </Popover>
 
-      <Popover title="Anexos (imagens do documento)" label={`Anexos ${images.length}`} width="w-[320px]">
-        {(close) => (
-          <div className="flex flex-col gap-2">
-            <div className="text-xs font-semibold text-ink-faint">Imagens neste documento</div>
-            {images.length === 0 && (
-              <p className="text-ink-muted">Nenhuma. Cole (Ctrl+V) ou arraste uma imagem para o texto.</p>
-            )}
-            {images.map((img) => (
-              <Attachment key={img} target={img} path={path} files={files} />
-            ))}
-            <div className="flex gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => {
-                  close()
-                  onAttach()
-                }}
-                className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-line bg-surface-2 text-[13px] font-medium hover:bg-surface-3"
-              >
-                <ImagePlus size={14} /> Anexar imagem…
-              </button>
-              <IconButton
-                label="Abrir a pasta de anexos"
-                className="h-8 w-8 border border-line"
-                onClick={() => void revealAttachments(path)}
-              >
-                <FolderOpen size={14} />
-              </IconButton>
+        <Popover
+          title="Anexos (imagens do documento)"
+          label={images.length ? `Anexos ${images.length}` : 'Anexos'}
+          width="w-[320px]"
+        >
+          {(close) => (
+            <div className="flex flex-col gap-2">
+              <div className="text-xs font-semibold text-ink-faint">Imagens neste documento</div>
+              {images.length === 0 && (
+                <p className="text-ink-muted">Nenhuma. Cole (Ctrl+V) ou arraste uma imagem para o texto.</p>
+              )}
+              {images.map((img) => (
+                <Attachment key={img} target={img} path={path} files={files} />
+              ))}
+              <div className="flex gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    close()
+                    onAttach()
+                  }}
+                  className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-line bg-surface-2 text-[13px] font-medium hover:bg-surface-3"
+                >
+                  <ImagePlus size={14} /> Anexar imagem…
+                </button>
+                <IconButton
+                  label="Abrir a pasta de anexos"
+                  className="h-8 w-8 border border-line"
+                  onClick={() => void revealAttachments(path)}
+                >
+                  <FolderOpen size={14} />
+                </IconButton>
+              </div>
             </div>
-          </div>
-        )}
-      </Popover>
+          )}
+        </Popover>
 
-      <Popover title="Detalhes do documento" label="Detalhes" width="w-[340px]">
-        {(close) => (
-          <div className="flex flex-col gap-2.5">
-            <Field label="Tipo">
-              <select
-                value={meta.type}
-                onChange={(e) => useDocs.getState().patchMeta({ type: e.target.value })}
-                className={FIELD}
-              >
-                <option value="">Sem tipo (documento livre)</option>
-                {[...DOC_TYPES, ...customTypes].map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.label} · {t.name}
-                  </option>
-                ))}
-                {meta.type && ![...DOC_TYPES, ...customTypes].some((t) => t.id === meta.type) && (
-                  <option value={meta.type}>{typeInfo(meta.type).name} (modelo não encontrado)</option>
-                )}
-              </select>
-            </Field>
-            <Field label="Autor">
-              <input
-                value={meta.author}
-                onChange={(e) => useDocs.getState().patchMeta({ author: e.target.value })}
-                className={FIELD}
-              />
-            </Field>
-            <TagsField key={path} tags={meta.tags} />
-            <Field label="Descrição curta">
-              <input
-                value={meta.description}
-                onChange={(e) => useDocs.getState().patchMeta({ description: e.target.value })}
-                className={FIELD}
-              />
-            </Field>
-            <Field label="Pasta">
-              <select
-                value={parentOf(path)}
-                onChange={(e) => {
-                  close()
-                  void moveDoc(path, e.target.value)
-                }}
-                className={FIELD}
-              >
-                {[...new Set(['', parentOf(path), ...folders])].map((f) => (
-                  <option key={f} value={f}>
-                    {f || 'Sem pasta'}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <div className="flex gap-2.5">
-              <Field label="Criado em">
+        <Popover title="Detalhes do documento" label="Detalhes" width="w-[340px]">
+          {(close) => (
+            <div className="flex flex-col gap-2.5">
+              <Field label="Tipo">
+                <select
+                  value={meta.type}
+                  onChange={(e) => useDocs.getState().patchMeta({ type: e.target.value })}
+                  className={FIELD}
+                >
+                  <option value="">Sem tipo (documento livre)</option>
+                  {[...DOC_TYPES, ...customTypes].map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.label} · {t.name}
+                    </option>
+                  ))}
+                  {meta.type && ![...DOC_TYPES, ...customTypes].some((t) => t.id === meta.type) && (
+                    <option value={meta.type}>{typeInfo(meta.type).name} (modelo não encontrado)</option>
+                  )}
+                </select>
+              </Field>
+              <Field label="Autor">
                 <input
-                  type="date"
-                  value={meta.created}
-                  onChange={(e) => useDocs.getState().patchMeta({ created: e.target.value })}
+                  value={meta.author}
+                  onChange={(e) => useDocs.getState().patchMeta({ author: e.target.value })}
                   className={FIELD}
                 />
               </Field>
-              <Field label="Atualizado em">
-                <div className="flex h-8 items-center text-ink-muted">
-                  {mtime ? new Date(mtime).toLocaleDateString('pt-BR') : 'agora'}
-                </div>
+              <TagsField key={path} tags={meta.tags} />
+              <Field label="Descrição curta">
+                <input
+                  value={meta.description}
+                  onChange={(e) => useDocs.getState().patchMeta({ description: e.target.value })}
+                  className={FIELD}
+                />
               </Field>
+              <Field label="Pasta">
+                <select
+                  value={parentOf(path)}
+                  onChange={(e) => {
+                    close()
+                    void moveDoc(path, e.target.value)
+                  }}
+                  className={FIELD}
+                >
+                  {[...new Set(['', parentOf(path), ...folders])].map((f) => (
+                    <option key={f} value={f}>
+                      {f || 'Sem pasta'}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <div className="flex gap-2.5">
+                <Field label="Criado em">
+                  <input
+                    type="date"
+                    value={meta.created}
+                    onChange={(e) => useDocs.getState().patchMeta({ created: e.target.value })}
+                    className={FIELD}
+                  />
+                </Field>
+                <Field label="Atualizado em">
+                  <div className="flex h-8 items-center text-ink-muted">
+                    {mtime ? new Date(mtime).toLocaleDateString('pt-BR') : 'agora'}
+                  </div>
+                </Field>
+              </div>
+              <div className="flex gap-2 border-t border-line pt-2.5">
+                <button
+                  type="button"
+                  onClick={() => void api.library.reveal(AREA, path)}
+                  className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-line text-[13px] hover:bg-surface-2"
+                >
+                  <FolderOpen size={14} /> Mostrar na pasta
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    close()
+                    void deleteDoc(path)
+                  }}
+                  className="flex h-8 items-center justify-center gap-1.5 rounded-lg border border-line px-3 text-[13px] text-danger hover:bg-danger/10"
+                >
+                  <Trash2 size={14} /> Excluir
+                </button>
+              </div>
             </div>
-            <div className="flex gap-2 border-t border-line pt-2.5">
-              <button
-                type="button"
-                onClick={() => void api.library.reveal(AREA, path)}
-                className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-line text-[13px] hover:bg-surface-2"
-              >
-                <FolderOpen size={14} /> Mostrar na pasta
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  close()
-                  void deleteDoc(path)
-                }}
-                className="flex h-8 items-center justify-center gap-1.5 rounded-lg border border-line px-3 text-[13px] text-danger hover:bg-danger/10"
-              >
-                <Trash2 size={14} /> Excluir
-              </button>
-            </div>
-          </div>
-        )}
-      </Popover>
+          )}
+        </Popover>
 
-      <IconButton
-        label={focus ? 'Sair do modo foco (Esc)' : 'Modo foco: só o documento (Ctrl+Shift+F)'}
-        aria-pressed={focus}
-        className={cn('h-8 w-8', focus && 'border border-line bg-surface-2 text-ink')}
-        onClick={() => useDocs.getState().setFocus(!focus)}
-      >
-        {focus ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-      </IconButton>
+        <IconButton
+          label={focus ? 'Sair do modo foco (Esc)' : 'Modo foco: só o documento (Ctrl+Shift+F)'}
+          aria-pressed={focus}
+          className={cn('h-8 w-8 flex-none', focus && 'border border-line bg-surface-2 text-ink')}
+          onClick={() => useDocs.getState().setFocus(!focus)}
+        >
+          {focus ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+        </IconButton>
+      </div>
     </div>
   )
 }

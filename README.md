@@ -78,9 +78,9 @@ Detalhes e as regras de alcance em [docs/ASSISTENTE.md](docs/ASSISTENTE.md).
 
 ![Docs, tema claro (Papel)](docs/screenshots/claro/06-docs.png)
 
-- **Notas:** pastas e subpastas de verdade, tags no cabeçalho do arquivo (`tags: [api, ideia]`) e prévia ao lado.
+- **Notas:** pastas e subpastas de verdade, que abrem no lugar e aceitam arrastar, tags no cabeçalho do arquivo (`tags: [api, ideia]`) e prévia ao lado.
 - **Wiki:** abre um cofre do Obsidian como ele é: `[[nota]]`, `[[nota#título|texto]]`, `![[imagem.png|300]]`, `==marcado==`, callouts, tarefas clicáveis e blocos ` ```mermaid `.
-- **Docs:** 31 modelos (ADR, RFC, postmortem, runbook…), status (Draft, Review, Approved…), conferência das seções, anexos e PDF com capa. Seus próprios modelos ficam em `Docs/Modelos`.
+- **Docs:** 31 modelos (ADR, RFC, postmortem, runbook…), situação (rascunho, em revisão, aprovado…), conferência das seções, anexos e PDF com capa. Seus próprios modelos ficam em `Docs/Modelos`.
 
 ### Foco
 

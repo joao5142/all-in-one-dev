@@ -15,23 +15,26 @@ import { matches } from '@/lib/search'
 import { useHotkey } from '@/lib/useHotkey'
 import { Tag } from '@/components/ui/Tag'
 import { LibraryTree } from '@/platform/library/LibraryTree'
+import { PathTrail } from '@/platform/library/PathTrail'
+import { TreeToolbar } from '@/platform/library/TreeToolbar'
 import { useLibrary } from '@/platform/library/library-store'
 import { useOpenRequest } from '@/platform/library/useOpenRequest'
 import { remapPath, usePathChange } from '@/platform/library/usePathChange'
 import { useTransfer } from '@/platform/library/useTransfer'
 import { NoteEditor } from './components/NoteEditor'
-import { NoteList } from './components/NoteList'
-import { collectTags, filterNotes } from './notes-logic'
+import { RecentNotes } from './components/RecentNotes'
+import { NOTE_EXTENSIONS, collectTags, filterNotes, noteDate, noteLabel } from './notes-logic'
 import { useNotes } from './notes-store'
 
 const AREA = 'notas'
 const AUTOSAVE_MS = 600
+const isNote = (name: string): boolean => NOTE_EXTENSIONS.includes(extOf(name))
 
 export function NotesTool() {
   const active = useNav((s) => s.tool) === 'notes'
   const tree = useLibrary((s) => s.trees.notas)
   const folder = useLibrary((s) => s.currentFolder.notas)
-  const { entries, openPath, content, saved, query, tag } = useNotes()
+  const { entries, openPath, content, saved, query, tag, list } = useNotes()
   const notes = useNotes.getState()
 
   // Relê a lista sempre que a árvore muda (criou, moveu, apagou, mexeu pelo Explorer).
@@ -56,9 +59,10 @@ export function NotesTool() {
     return () => window.removeEventListener('beforeunload', onUnload)
   }, [])
 
-  const visible = useMemo(
-    () => filterNotes(entries, folder, query, tag, matches),
-    [entries, folder, query, tag],
+  const visible = useMemo(() => filterNotes(entries, query, tag, matches), [entries, query, tag])
+  const found = useMemo(
+    () => (query.trim() || tag ? new Set(visible.map((n) => n.path)) : null),
+    [visible, query, tag],
   )
   const tags = useMemo(() => collectTags(entries), [entries])
 
@@ -81,7 +85,7 @@ export function NotesTool() {
   useHotkey('n', () => void create('md'), active)
   useHotkey('s', () => void useNotes.getState().flush(), active)
 
-  const create = async (kind: 'md' | 'txt' | 'code') => {
+  const create = async (kind: 'md' | 'txt' | 'code', into = folder) => {
     let name = kind === 'txt' ? 'Nova nota.txt' : 'Nova nota.md'
     let initial = kind === 'md' ? '# Nova nota\n\n' : ''
     if (kind === 'code') {
@@ -95,7 +99,7 @@ export function NotesTool() {
       name = typed
       initial = ''
     }
-    const path = await useLibrary.getState().createFile(AREA, folder, name, initial)
+    const path = await useLibrary.getState().createFile(AREA, into, name, initial)
     if (path) await open(path)
   }
 
@@ -126,6 +130,13 @@ export function NotesTool() {
     if (copy) await open(copy)
   }
 
+  /** A árvore vai mexer num arquivo ou pasta: grava o que está aberto, e fecha se for para a lixeira. */
+  const beforeChange = async (path: string, change: 'move' | 'trash') => {
+    await notes.flush()
+    const now = useNotes.getState().openPath
+    if (change === 'trash' && now && (now === path || now.startsWith(path + '/'))) notes.close()
+  }
+
   const noteMenu = (e: MouseEvent, note: LibraryEntry) =>
     openContextMenu(e, [
       { label: 'Abrir', onSelect: () => void open(note.path) },
@@ -142,20 +153,18 @@ export function NotesTool() {
   const preview = useNotes((s) => s.preview)
   const isMarkdown = !!openPath && /\.md$/i.test(openPath)
   const noteName = openPath ? stripExt(baseName(openPath)) : null
-  const noteFolder = openPath ? parentOf(openPath) : folder
 
   return (
     <div className="flex h-full flex-col">
       <PageHeader
         title="Notas"
         context={
-          <span className="flex min-w-0 items-center gap-1.5 text-[13px]">
-            {noteFolder && (
-              <span className="truncate text-ink-muted">{noteFolder.split('/').join(' / ')} /</span>
-            )}
-            {noteName && <span className="truncate font-semibold">{noteName}</span>}
-            {openPath && content !== saved && <span className="text-xs text-ink-faint">salvando…</span>}
-          </span>
+          noteName && (
+            <span className="flex min-w-0 items-center gap-2">
+              <PathTrail folder={parentOf(openPath!)} name={noteName} />
+              {content !== saved && <span className="flex-none text-xs text-ink-muted">salvando…</span>}
+            </span>
+          )
         }
         actions={
           <>
@@ -232,25 +241,73 @@ export function NotesTool() {
       <div className="flex min-h-0 flex-1">
         <ResizablePane
           as="aside"
-          id="notes.folders"
+          id="notes.tree"
           side="left"
           label="pastas"
-          defaultSize={220}
-          min={160}
-          max={420}
-          className="flex flex-col border-r border-line"
+          defaultSize={336}
+          min={220}
+          max={520}
+          className="flex h-full flex-col border-r border-line"
         >
-          <LibraryTree
+          <TreeToolbar
             area={AREA}
-            title="Pastas"
-            showFiles={false}
-            newFile={{ label: 'Nova nota', defaultName: 'Nova nota.md', content: '# Nova nota\n\n' }}
-            onOpenFile={(p) => void open(p)}
-            importFilters={[{ name: 'Notas', extensions: ['md', 'txt'] }]}
-            className="min-h-0 flex-1"
-          />
+            id="notes-search"
+            label="Buscar nas notas"
+            query={query}
+            onQuery={notes.setQuery}
+          >
+            <div role="group" aria-label="Ver" className="flex gap-0.5 rounded-lg bg-surface-2 p-0.5">
+              {(['folders', 'recent'] as const).map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={list === id}
+                  onClick={() => notes.setList(id)}
+                  className={cn(
+                    'h-7 flex-1 rounded-md text-xs font-medium',
+                    list === id ? 'bg-surface-1 text-ink shadow-xs' : 'text-ink-muted hover:text-ink',
+                  )}
+                >
+                  {id === 'folders' ? 'Pastas' : 'Recentes'}
+                </button>
+              ))}
+            </div>
+          </TreeToolbar>
+          {list === 'folders' ? (
+            <LibraryTree
+              area={AREA}
+              title="Pastas"
+              header={<></>}
+              rootLabel={null}
+              fileFilter={isNote}
+              only={found}
+              activeFile={openPath}
+              onOpenFile={(p) => void open(p)}
+              onNewFile={(into) => void create('md', into)}
+              newFile={{ label: 'Nova nota', defaultName: 'Nova nota.md' }}
+              fileRow={(n) => ({ label: noteLabel(n.name), end: noteDate(n.mtime) })}
+              fileMenu={(path) => [
+                {
+                  label: 'Duplicar',
+                  icon: <CopyPlus size={14} />,
+                  onSelect: () => void duplicate(path),
+                },
+              ]}
+              beforeChange={beforeChange}
+              importFilters={[{ name: 'Notas', extensions: ['md', 'txt'] }]}
+              emptyText={found ? 'Nenhuma nota encontrada.' : 'Nenhuma nota ainda. Crie a primeira.'}
+              className="min-h-0 flex-1"
+            />
+          ) : (
+            <RecentNotes
+              notes={visible}
+              activePath={openPath}
+              onOpen={(p) => void open(p)}
+              onContextMenu={noteMenu}
+            />
+          )}
           {tags.length > 0 && (
-            <section className="border-t border-line px-4 py-3">
+            <section className="max-h-[30%] flex-none overflow-y-auto border-t border-line px-4 py-3">
               <h2 className="mb-2 text-xs font-semibold text-ink-faint">Tags</h2>
               <div className="flex flex-wrap gap-1.5">
                 {tags.map(([t, n]) => (
@@ -269,16 +326,6 @@ export function NotesTool() {
             </section>
           )}
         </ResizablePane>
-
-        <NoteList
-          notes={visible}
-          folder={folder}
-          activePath={openPath}
-          query={query}
-          onQuery={notes.setQuery}
-          onOpen={(p) => void open(p)}
-          onContextMenu={noteMenu}
-        />
 
         {openPath ? (
           <NoteEditor path={openPath} onRename={(stem) => void rename(openPath, stem)} />
