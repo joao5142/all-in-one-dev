@@ -27,6 +27,9 @@ mac:
       arch: [arm64, x64]
     - target: zip
       arch: [arm64, x64]
+  # Sem espaço no nome: o GitHub troca espaço por ponto, e aí o electron-builder não acha o
+  # arquivo que ele mesmo enviou. Repetir o job falhava sempre ("already_exists").
+  artifactName: All-in-One-Dev-${version}-${arch}.${ext}
 linux:
   target: [AppImage, deb]
   # O .deb exige um mantenedor com e-mail.

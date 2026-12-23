@@ -109,4 +109,10 @@ jobs:
           if [ -n "$SIGN_APPLE_ID" ]; then
             export APPLE_ID="$SIGN_APPLE_ID" APPLE_APP_SPECIFIC_PASSWORD="$SIGN_APPLE_PASSWORD" APPLE_TEAM_ID="$SIGN_APPLE_TEAM"
           fi
+          # Às vezes o Mac do GitHub não solta o disco do .dmg ("hdiutil: Resource busy") e o job
+          # inteiro cai. Uma segunda tentativa resolve; ela troca os arquivos já enviados.
+          npx electron-builder "$TARGET" --publish always && exit 0
+          [ "$RUNNER_OS" = macOS ] || exit 1
+          echo "::warning::A primeira tentativa no Mac falhou. Tentando de novo."
+          sleep 20
           npx electron-builder "$TARGET" --publish always
