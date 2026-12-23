@@ -191,6 +191,10 @@
     --tag-5-bg: #e8f1d8;
     --tag-6-fg: #0b6f82;
     --tag-6-bg: #dcf1f5;
+    /* 7 a 9: só para as categorias do Plano. */
+    --tag-7-fg: #b0367a;
+    --tag-8-fg: #b4492c;
+    --tag-9-fg: #4a5160;
   }
   [data-theme='grafite'],
   [data-theme='meia-noite'] {
@@ -208,6 +212,9 @@
     --tag-5-bg: rgba(168, 214, 114, 0.14);
     --tag-6-fg: #6fd0e2;
     --tag-6-bg: rgba(82, 198, 220, 0.14);
+    --tag-7-fg: #f2a0d0;
+    --tag-8-fg: #f0a07f;
+    --tag-9-fg: #b3bccb;
   }
   :root {
     /* Os componentes antigos usam var(--tool): é o destaque do tema. */

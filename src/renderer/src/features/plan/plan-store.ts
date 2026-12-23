@@ -4,7 +4,7 @@ import { uid } from '@/lib/id'
 import { persistStorage } from '@/lib/persist-storage'
 import type { Capacity, Front } from './plan-logic'
 
-export const FRONT_TONES = 7
+export const FRONT_TONES = 10
 
 interface PlanState {
   view: 'day' | 'week'
@@ -20,7 +20,7 @@ interface PlanState {
   setDayCapacity: (day: string, minutes: number | null) => void
 }
 
-/** Frentes de trabalho e tempo disponível. As atividades em si são as tarefas do Foco (useTasks). */
+/** Categorias (`fronts`) e tempo disponível. As atividades em si são as tarefas do Foco (useTasks). */
 export const usePlan = create<PlanState>()(
   persist(
     (set, get) => ({

@@ -10,8 +10,9 @@ import { addDays } from '@/lib/time'
 import { CloseDayDialog } from './CloseDayDialog'
 import { DayView } from './DayView'
 import { FrontDialog } from './FrontDialog'
-import { capacityOf, dayTitle, isDayOff, mondayOf, relativeDay, weekTitle, type Front } from './plan-logic'
+import { capacityOf, dayTitle, isDayOff, mondayOf, relativeDay, weekTitle } from './plan-logic'
 import { usePlan } from './plan-store'
+import { editFront, usePlanUi } from './plan-ui'
 import { readMinutes, TaskDialog } from './TaskDialog'
 import { useToday } from './useToday'
 import { WeekView } from './WeekView'
@@ -58,7 +59,7 @@ export function PlanTool() {
   // `null` = hoje: assim a tela acompanha a virada do dia.
   const [picked, setPicked] = useState<string | null>(null)
   const [editing, setEditing] = useState<Task | null>(null)
-  const [front, setFront] = useState<Front | 'new' | null>(null)
+  const front = usePlanUi((s) => s.editing)
   const [closing, setClosing] = useState(false)
   const day = picked ?? today
   const go = (d: string) => setPicked(d === today ? null : d)
@@ -113,7 +114,7 @@ export function PlanTool() {
           </>
         }
         menu={[
-          { label: 'Nova frente de trabalho…', onSelect: () => setFront('new') },
+          { label: 'Nova categoria…', onSelect: () => editFront(null) },
           { label: 'Tempo de trabalho por dia…', onSelect: () => void askPerDay() },
           ...(archived.length
             ? [
@@ -143,12 +144,11 @@ export function PlanTool() {
             usePlan.getState().setView('day')
           }}
           onEdit={setEditing}
-          onEditFront={setFront}
           onCapacity={(d) => void askDayTime(d)}
         />
       )}
       {editing && <TaskDialog key={editing.id} task={editing} onClose={() => setEditing(null)} />}
-      {front && <FrontDialog front={front === 'new' ? null : front} onClose={() => setFront(null)} />}
+      {front && <FrontDialog {...front} onClose={() => usePlanUi.setState({ editing: null })} />}
       {closing && <CloseDayDialog day={day} today={today} onClose={() => setClosing(false)} />}
     </div>
   )
