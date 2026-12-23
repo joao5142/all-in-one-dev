@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { app, dialog, ipcMain, safeStorage, type BrowserWindow } from 'electron'
+import { app, dialog, ipcMain, type BrowserWindow } from 'electron'
 import type { AssistantEvent, ChatTurn } from '../../shared/assistant'
 import { IPC, type SqlHistoryFilter, type SqlRunResult } from '../../shared/ipc'
 import {
@@ -17,7 +17,8 @@ import type { AppContext } from '../app-context'
 import { openRouterEnv } from '../services/app-env'
 import { createAssistantModel, runAssistant } from '../services/assistant-service'
 import { buildSqlInstructions, createSqlAgentTools } from '../services/sql/sql-agent'
-import { SqlConnections, type Cipher } from '../services/sql/sql-connections'
+import { SqlConnections } from '../services/sql/sql-connections'
+import { electronCipher } from '../system-cipher'
 import { describeDbError, openDriver } from '../services/sql/sql-driver'
 import { SqlHistory } from '../services/sql/sql-history'
 import { SqlRunner } from '../services/sql/sql-runner'
@@ -29,15 +30,6 @@ import { spawnSqliteProcess } from '../sqlite-process'
 interface Deps {
   getWindow: () => BrowserWindow | null
   ctx: AppContext
-}
-
-/** Cofre do sistema (DPAPI no Windows). No Linux sem chaveiro o Electron usaria chave fixa: não serve. */
-const electronCipher: Cipher = {
-  available: () =>
-    safeStorage.isEncryptionAvailable() &&
-    !(process.platform === 'linux' && safeStorage.getSelectedStorageBackend?.() === 'basic_text'),
-  encrypt: (text) => safeStorage.encryptString(text).toString('base64'),
-  decrypt: (data) => safeStorage.decryptString(Buffer.from(data, 'base64')),
 }
 
 const text = (v: unknown, what: string): string => {

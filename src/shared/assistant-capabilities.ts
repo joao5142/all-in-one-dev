@@ -174,6 +174,7 @@ export const CAPABILITY_LIMITS: CapabilityLimit[] = [
     tool: 'http',
   },
   { text: 'Consultar bancos de dados (o agente SQL faz isso, na tela SQL).', where: 'SQL', tool: 'sql' },
+  { text: 'Ler os seus e-mails.', where: 'E-mail', tool: 'email' },
   { text: 'Ler o mapa de Acessos.', where: 'Projetos → Acessos', tool: 'projects' },
   { text: 'Alterar, enviar ou aprovar uma proposta existente.', where: 'Propostas', tool: 'proposals' },
   { text: 'Ler .env, chaves, senhas ou o que estiver na lista "Nunca ler".' },

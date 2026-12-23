@@ -39,6 +39,7 @@
   --color-hue-proposals: rgb(var(--hue-proposals));
   --color-hue-projects: rgb(var(--hue-projects));
   --color-hue-http: rgb(var(--hue-http));
+  --color-hue-email: rgb(var(--hue-email));
   --color-hue-transfer: rgb(var(--hue-transfer));
   --color-hue-sql: rgb(var(--hue-sql));
 

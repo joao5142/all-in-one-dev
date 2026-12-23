@@ -3,6 +3,7 @@ import { manifest as assistant } from '@/features/assistant/manifest'
 import { manifest as code } from '@/features/code/manifest'
 import { manifest as diagrams } from '@/features/diagrams/manifest'
 import { manifest as docs } from '@/features/docs/manifest'
+import { manifest as email } from '@/features/email/manifest'
 import { manifest as focus } from '@/features/focus/manifest'
 import { manifest as hours } from '@/features/hours/manifest'
 import { manifest as http } from '@/features/http/manifest'
@@ -40,6 +41,7 @@ export const TOOLS = [
   notes,
   wiki,
   docs,
+  email,
   focus,
   proposals,
   projects,

@@ -7,6 +7,7 @@ import { registerDocsIpc } from './ipc/register-docs'
 import { registerHoursIpc } from './ipc/register-hours'
 import { registerProjectsIpc } from './ipc/register-projects'
 import { registerHttpIpc } from './ipc/register-http'
+import { registerEmailIpc } from './ipc/register-email'
 import { registerTransferIpc } from './ipc/register-transfer'
 import { registerSqlIpc } from './ipc/register-sql'
 import type { SqlRuntime } from './ipc/register-sql'
@@ -78,6 +79,7 @@ void app.whenReady().then(async () => {
   registerProposalsIpc({ getWindow: () => mainWindow, ctx })
   runner = registerProjectsIpc({ getWindow: () => mainWindow, ctx })
   registerHttpIpc()
+  registerEmailIpc({ getWindow: () => mainWindow, ctx })
   registerTransferIpc({ getWindow: () => mainWindow })
   sqlRuntime = registerSqlIpc({ getWindow: () => mainWindow, ctx })
   registerAssistantIpc({ getWindow: () => mainWindow, ctx })

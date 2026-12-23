@@ -74,6 +74,18 @@ const api: DevSuiteApi = {
     exportPdf: (input) => ipcRenderer.invoke(IPC.docsExportPdf, input),
     importLegacy: () => ipcRenderer.invoke(IPC.docsImportLegacy),
   },
+  email: {
+    accounts: () => ipcRenderer.invoke(IPC.emailAccounts),
+    guess: (email) => ipcRenderer.invoke(IPC.emailGuess, email),
+    test: (input) => ipcRenderer.invoke(IPC.emailTest, input),
+    save: (input) => ipcRenderer.invoke(IPC.emailSave, input),
+    remove: (id) => ipcRenderer.invoke(IPC.emailRemove, id),
+    list: (options) => ipcRenderer.invoke(IPC.emailList, options),
+    read: (accountId, uid) => ipcRenderer.invoke(IPC.emailRead, accountId, uid),
+    saveAttachment: (accountId, uid, index) =>
+      ipcRenderer.invoke(IPC.emailSaveAttachment, accountId, uid, index),
+    openAppPasswords: () => ipcRenderer.invoke(IPC.emailAppPasswords),
+  },
   transfer: {
     state: () => ipcRenderer.invoke(IPC.transferState),
     start: () => ipcRenderer.invoke(IPC.transferStart),
