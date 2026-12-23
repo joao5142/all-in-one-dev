@@ -4,6 +4,8 @@ import { create } from 'zustand'
 export interface MenuItem {
   label: string
   icon?: ReactNode
+  /** Texto curto à direita. */
+  hint?: string
   danger?: boolean
   disabled?: boolean
   onSelect: () => void

@@ -38,7 +38,7 @@ import type {
   MonthInfo,
   ProjectInput,
 } from './hours'
-import type { EmailAccount, EmailAccountInput, EmailList, EmailMessage, EmailServerGuess } from './email'
+import type { EmailAccount, EmailAccountInput, EmailList, EmailMessage, EmailPast, EmailServerGuess } from './email' // prettier-ignore
 import type { TransferState } from './transfer'
 import type {
   HoursUpdateDraft,
@@ -114,6 +114,7 @@ export const IPC = {
   emailRemove: 'email:remove',
   emailList: 'email:list',
   emailRead: 'email:read',
+  emailHistory: 'email:history',
   emailSaveAttachment: 'email:save-attachment',
   emailAppPasswords: 'email:app-passwords',
   transferState: 'transfer:state',
@@ -341,8 +342,11 @@ export interface DevSuiteApi {
     test(input: EmailAccountInput): Promise<number>
     save(input: EmailAccountInput): Promise<{ account: EmailAccount; secure: boolean }>
     remove(id: string): Promise<void>
-    list(options: { accountId?: string; limit?: number; search?: string }): Promise<EmailList>
+    /** As mais novas de cada conta (`limit` por conta). */
+    list(options: { limit?: number; search?: string }): Promise<EmailList>
     read(accountId: string, uid: number): Promise<EmailMessage>
+    /** As últimas mensagens deste endereço na caixa de entrada, da mais nova para a mais antiga. */
+    history(accountId: string, address: string): Promise<EmailPast[]>
     /** Pergunta onde salvar. Devolve o caminho, ou `null` se cancelado. */
     saveAttachment(accountId: string, uid: number, index: number): Promise<string | null>
     /** Abre a página de senhas de app do Google no navegador. */

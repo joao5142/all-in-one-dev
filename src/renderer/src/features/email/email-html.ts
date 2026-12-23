@@ -68,7 +68,7 @@ export function cleanEmailHtml(raw: string): CleanEmail {
 
 /** Página isolada do e-mail: política própria, sem script e sem rede. */
 export function emailDocument(html: string): string {
-  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><style>html{background:#fff;color:#1d1f24;font:14px/1.6 'Segoe UI',system-ui,sans-serif;overflow-wrap:anywhere}body{margin:0;padding:20px}img{max-width:100%;height:auto}[data-href]{color:#2f4fd0;text-decoration:underline;cursor:pointer}table{max-width:100%}pre{white-space:pre-wrap}</style></head><body>${html}</body></html>`
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><style>html{background:#fff;color:#1d1f24;font:15px/1.65 'Segoe UI',system-ui,sans-serif;overflow-wrap:anywhere}body{margin:0;padding:4px 40px 32px}img{max-width:100%;height:auto}[data-href]{color:#2f4fd0;text-decoration:underline;cursor:pointer}table{max-width:100%}pre{white-space:pre-wrap}</style></head><body>${html}</body></html>`
 }
 
 /** O texto do link mostra um site, mas ele leva a outro? É o golpe mais comum. */

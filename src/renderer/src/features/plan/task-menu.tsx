@@ -1,5 +1,6 @@
-import { CalendarArrowUp, Inbox, Pencil, Play, Trash2 } from 'lucide-react'
+import { CalendarArrowUp, Inbox, Mail, Pencil, Play, Trash2 } from 'lucide-react'
 import { useTasks, useTimer, type Task } from '@/features/focus'
+import { useNav } from '@/app/nav-store'
 import type { MenuEntry } from '@/components/ui/context-menu'
 import { addDays } from '@/lib/time'
 import { toast } from '@/lib/toast'
@@ -18,6 +19,11 @@ export function removeTask(task: Task): void {
   })
 }
 
+/** Volta à mensagem de onde a atividade veio. */
+export function openTaskMail(task: Task): void {
+  if (task.mail) useNav.getState().openMail(task.mail.accountId, task.mail.uid)
+}
+
 /** O menu de uma atividade: tudo o que arrastar faz, também por teclado. */
 export function taskMenu(task: Task, today: string, edit: (task: Task) => void): MenuEntry[] {
   const { update } = useTasks.getState()
@@ -28,6 +34,9 @@ export function taskMenu(task: Task, today: string, edit: (task: Task) => void):
   }
   return [
     { label: 'Editar…', icon: <Pencil size={14} />, onSelect: () => edit(task) },
+    ...(task.mail
+      ? [{ label: 'Abrir o e-mail', icon: <Mail size={14} />, onSelect: () => openTaskMail(task) }]
+      : []),
     ...(task.done
       ? []
       : ([

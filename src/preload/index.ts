@@ -82,6 +82,7 @@ const api: DevSuiteApi = {
     remove: (id) => ipcRenderer.invoke(IPC.emailRemove, id),
     list: (options) => ipcRenderer.invoke(IPC.emailList, options),
     read: (accountId, uid) => ipcRenderer.invoke(IPC.emailRead, accountId, uid),
+    history: (accountId, address) => ipcRenderer.invoke(IPC.emailHistory, accountId, address),
     saveAttachment: (accountId, uid, index) =>
       ipcRenderer.invoke(IPC.emailSaveAttachment, accountId, uid, index),
     openAppPasswords: () => ipcRenderer.invoke(IPC.emailAppPasswords),
