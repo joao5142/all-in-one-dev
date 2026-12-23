@@ -29,6 +29,7 @@ Cada tela aparece nos dois temas: primeiro o escuro (Grafite), logo abaixo o cla
 | **Projetos**   | menu     | Estado do git de todos os repositórios e comandos em um clique                           |
 | **HTTP**       | menu     | Requisições em arquivos `.http`, ambientes e segredos lidos do `.env`                    |
 | **SQL**        | menu     | Cliente MySQL, PostgreSQL e SQLite com travas para produção e um agente de IA só leitura |
+| **Transferir** | menu     | Arquivos entre o computador e o celular pelo Wi-Fi, por QR code, sem instalar nada       |
 | **Código**     | `Ctrl+1` | Formatar, validar e comparar JSON, SQL, JS/TS, HTML, XML, CSS, YAML e Markdown; snippets |
 | **XML**        | `Ctrl+2` | Árvore, XPath, resumo, conversão para JSON e validação (inclui o padrão TISS)            |
 | **Diagramas**  | `Ctrl+3` | Diagrama de banco a partir de SQL/DBML e diagramas Mermaid                               |

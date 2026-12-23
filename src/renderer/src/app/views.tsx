@@ -46,6 +46,7 @@ const Proposals = tool('proposals', () => import('@/features/proposals/view'))
 const Projects = tool('projects', () => import('@/features/projects/view'))
 const Http = tool('http', () => import('@/features/http/view'))
 const Sql = tool('sql', () => import('@/features/sql/view'))
+const Transfer = tool('transfer', () => import('@/features/transfer/view'))
 const Hours = tool('hours', () => import('@/features/hours/view'))
 const Assistant = tool('assistant', () => import('@/features/assistant/view'))
 const Settings = tool('settings', () => import('@/features/settings/view'))
@@ -117,6 +118,7 @@ export const VIEWS: Record<ToolId, () => ReactNode> = {
   projects: () => <Projects />,
   http: () => <Http />,
   sql: () => <Sql />,
+  transfer: () => <Transfer />,
   hours: () => <Hours />,
   assistant: () => <Assistant />,
   settings: () => <Settings panels={SETTINGS_PANELS} />,

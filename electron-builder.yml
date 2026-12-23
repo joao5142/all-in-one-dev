@@ -6,6 +6,7 @@ directories:
 files:
   - out/**
   - package.json
+  - THIRD_PARTY_NOTICES.md
 # O servidor MCP é iniciado pelo `node` do Claude, que não lê de dentro do .asar.
 asarUnpack:
   - out/mcp/**

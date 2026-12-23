@@ -11,6 +11,7 @@ import { manifest as projects } from '@/features/projects/manifest'
 import { manifest as proposals } from '@/features/proposals/manifest'
 import { manifest as settings } from '@/features/settings/manifest'
 import { manifest as sql } from '@/features/sql/manifest'
+import { manifest as transfer } from '@/features/transfer/manifest'
 import { manifest as wiki } from '@/features/wiki/manifest'
 import { manifest as xml } from '@/features/xml/manifest'
 import type { LibraryArea } from '@shared/library'
@@ -44,6 +45,7 @@ export const TOOLS = [
   projects,
   http,
   sql,
+  transfer,
   code,
   xml,
   diagrams,

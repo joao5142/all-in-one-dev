@@ -38,6 +38,7 @@ import type {
   MonthInfo,
   ProjectInput,
 } from './hours'
+import type { TransferState } from './transfer'
 import type {
   HoursUpdateDraft,
   HoursUpdateSaveItem,
@@ -105,6 +106,17 @@ export const IPC = {
 
   docsExportPdf: 'docs:export-pdf',
   docsImportLegacy: 'docs:import-legacy',
+  transferState: 'transfer:state',
+  transferStart: 'transfer:start',
+  transferStop: 'transfer:stop',
+  transferPick: 'transfer:pick',
+  transferDrop: 'transfer:drop',
+  transferRemove: 'transfer:remove',
+  transferAnswer: 'transfer:answer',
+  transferClear: 'transfer:clear',
+  transferCopy: 'transfer:copy',
+  transferFolder: 'transfer:folder',
+  transferEvent: 'transfer:event',
 
   sqlList: 'sql:list',
   sqlSave: 'sql:save',
@@ -307,6 +319,22 @@ export interface DevSuiteApi {
      * só lê dela, e pula o que já foi importado. `null` se cancelado.
      */
     importLegacy(): Promise<LegacyImportResult | null>
+  }
+  /** Transferir arquivos pela rede local (WebRTC Direct). */
+  transfer: {
+    state(): Promise<TransferState>
+    start(): Promise<void>
+    stop(): Promise<void>
+    /** Abre a janela de escolher arquivos. */
+    pick(): Promise<{ added: number; skipped: string[] }>
+    /** Arquivos arrastados ou colados (só objetos File de verdade têm caminho). */
+    drop(files: File[]): Promise<{ added: number; skipped: string[] }>
+    remove(id: string): Promise<void>
+    answer(offerId: string, accept: boolean): Promise<void>
+    clear(): Promise<void>
+    copyLink(): Promise<void>
+    openFolder(): Promise<void>
+    onChange(listener: (state: TransferState) => void): () => void
   }
   sql: {
     list(): Promise<{ connections: SqlConnection[]; secure: boolean }>

@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
 import { IPC, type AppCommand, type DevSuiteApi } from '../shared/ipc'
 import type { LibraryArea } from '../shared/library'
 import type { UpdateInfo } from '../shared/updates'
@@ -73,6 +73,24 @@ const api: DevSuiteApi = {
   docs: {
     exportPdf: (input) => ipcRenderer.invoke(IPC.docsExportPdf, input),
     importLegacy: () => ipcRenderer.invoke(IPC.docsImportLegacy),
+  },
+  transfer: {
+    state: () => ipcRenderer.invoke(IPC.transferState),
+    start: () => ipcRenderer.invoke(IPC.transferStart),
+    stop: () => ipcRenderer.invoke(IPC.transferStop),
+    pick: () => ipcRenderer.invoke(IPC.transferPick),
+    // O caminho sai do próprio arquivo arrastado: a tela não consegue pedir um caminho qualquer.
+    drop: (files) =>
+      ipcRenderer.invoke(
+        IPC.transferDrop,
+        files.map((file) => webUtils.getPathForFile(file)).filter(Boolean),
+      ),
+    remove: (id) => ipcRenderer.invoke(IPC.transferRemove, id),
+    answer: (id, accept) => ipcRenderer.invoke(IPC.transferAnswer, id, accept),
+    clear: () => ipcRenderer.invoke(IPC.transferClear),
+    copyLink: () => ipcRenderer.invoke(IPC.transferCopy),
+    openFolder: () => ipcRenderer.invoke(IPC.transferFolder),
+    onChange: (listener) => subscribe(IPC.transferEvent, listener),
   },
   sql: {
     list: () => ipcRenderer.invoke(IPC.sqlList),
