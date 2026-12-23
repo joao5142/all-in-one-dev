@@ -54,6 +54,19 @@ export function SidePanel({
           {TITLE[state]}
         </h2>
         <p className={cn('pb-3.5 pt-1', isUrgent(p, today) ? 'text-warn' : 'text-ink-muted')}>{note}</p>
+        {state === 'approved' && (
+          <div className="pb-3.5">
+            <Line label="Aprovada em">
+              <input
+                type="date"
+                value={p.approvedAt}
+                max={today}
+                onChange={(e) => e.target.value && set('approvedAt', e.target.value)}
+                className={INPUT}
+              />
+            </Line>
+          </div>
+        )}
         <div className="flex flex-wrap gap-2">
           {state === 'draft' && (
             <Button variant="outline" className="flex-1" onClick={() => markSent(p)}>

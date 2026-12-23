@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type TextareaHTMLAttributes } from 'react' // prettier-ignore
 import { ArrowDown, ArrowUp, MoreHorizontal, Plus, Trash2 } from 'lucide-react'
-import { DEFAULT_BRANDING, formatMoney, type HoursBranding } from '@shared/hours'
+import { formatMoney } from '@shared/hours'
 import { linesOf, proposalTotals, type Proposal } from '@shared/proposals'
 import { IconButton } from '@/components/ui/Button'
 import { useContextMenu } from '@/components/ui/context-menu'
-import { api } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { MoneyInput, NumberInput } from '../fields'
 import { useProposals } from '../proposals-store'
 import { dateBr } from '../proposals-ui'
+import { brandParts, useBranding } from '../useBranding'
 
 const EDIT =
   'rounded-[5px] outline-hidden placeholder:text-[#6b7280] enabled:hover:bg-[#4338ca0d] focus:bg-white focus:outline-2 focus:outline-solid focus:outline-[var(--brand)]'
@@ -16,21 +16,6 @@ const LABEL = 'pb-1 font-bold text-[#5b6170]'
 const HEADING = 'pb-1.5 text-[15px] font-bold'
 const oneLine = (text: string): string => text.replace(/\n/g, ' ')
 const comma = (n: number): string => String(n).replace('.', ',')
-
-/** Marca e dados de quem presta o serviço: os mesmos do relatório das Horas. */
-function useBranding(): HoursBranding {
-  const [branding, setBranding] = useState<HoursBranding>(DEFAULT_BRANDING)
-  useEffect(() => {
-    const load = () =>
-      void api.hours
-        .config()
-        .then((c) => setBranding(c.branding))
-        .catch(() => undefined)
-    load()
-    return api.hours.onChanged(load)
-  }, [])
-  return branding
-}
 
 /**
  * A proposta como o cliente recebe (o desenho é o de `main/services/proposals-pdf.ts`), com cada
@@ -42,8 +27,7 @@ export function Sheet({ proposal: p }: { proposal: Proposal }) {
   const totals = proposalTotals(p)
   const set = <K extends keyof Proposal>(key: K, value: Proposal[K]) => patch(p.id, { [key]: value })
   const locked = p.status === 'approved'
-  const brandColor = /^#[0-9a-f]{6}$/i.test(branding.accent) ? branding.accent : '#4338ca'
-  const dot = branding.brand.lastIndexOf('.')
+  const { color: brandColor, start, end } = brandParts(branding)
   const showValues = p.billing !== 'fixed'
   const columns = showValues
     ? 'grid-cols-[26px_minmax(0,1fr)_72px_124px]'
@@ -85,8 +69,8 @@ export function Sheet({ proposal: p }: { proposal: Proposal }) {
       >
         <div className="flex items-end gap-6 border-b-[3px] border-[var(--brand)] pb-3.5">
           <div className="flex-none whitespace-nowrap font-mono text-[28px] font-bold leading-tight tracking-tight">
-            {dot > 0 ? branding.brand.slice(0, dot) : branding.brand}
-            <span className="text-[var(--brand)]">{dot > 0 && branding.brand.slice(dot)}</span>
+            {start}
+            <span className="text-[var(--brand)]">{end}</span>
           </div>
           <div className="min-w-0 flex-1 text-right">
             <div className="text-xs text-[#5b6170]">Proposta comercial nº {p.number}</div>

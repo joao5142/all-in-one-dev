@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { EmailAccount, EmailHeader } from '@shared/email'
 import { newProposal, type Proposal } from '@shared/proposals'
-import { byDay, bySender, dayGroup, initials, isNotice, noticeSummary, proposalOf } from './email-logic'
+import { initials } from '@/lib/initials'
+import { byDay, bySender, dayGroup, isNotice, noticeSummary, proposalOf } from './email-logic'
 import { ACCOUNT_COLORS, accountColors } from './account-look'
 
 const mail = (name: string, address: string, date = '2026-12-23T13:00:00Z', automatic = false): EmailHeader => ({

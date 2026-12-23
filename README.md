@@ -97,7 +97,7 @@ Pomodoro com pausas curtas e longas, foco em tela cheia, tarefas com prioridade 
 
 ![Propostas, tema claro (Papel)](docs/screenshots/claro/08-propostas.png)
 
-Proposta em etapas com horas e valor, entrada, prazo, contexto e o que fica fora do escopo. Gera PDF com a sua marca. A situação vai de rascunho a enviada e aprovada; aprovada, ela trava, guarda uma cópia do PDF e pode virar um projeto nas Horas com o mesmo valor por hora.
+Proposta em etapas com horas e valor, entrada, prazo, contexto e o que fica fora do escopo. Gera PDF com a sua marca. A situação vai de rascunho a enviada e aprovada; aprovada, ela trava, guarda uma cópia do PDF e pode virar um projeto nas Horas com o mesmo valor por hora. A tela de entrada mostra quanto foi aprovado em cada mês, o que ainda pode entrar e a proposta que pede resposta primeiro.
 
 ### Projetos
 

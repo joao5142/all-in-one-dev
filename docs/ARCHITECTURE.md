@@ -168,7 +168,7 @@ A tela principal (`<Nome>Tool.tsx`) só monta as partes; painéis e diálogos fi
 - Dados em `Propostas/propostas.json`, dentro da biblioteca (entra no backup). `shared/proposals.ts` (com testes) tem os tipos, as contas (por hora = horas × valor; por etapa = soma dos valores; valor fixo = total fechado), a numeração por ano, a validade e a conferência do arquivo, usada tanto pela interface quanto pelo processo principal.
 - `main/services/proposals-service.ts` lê e grava o arquivo inteiro (temporário + rename, uma gravação por vez). A interface (`features/proposals/`) guarda a lista em memória e grava meio segundo depois de cada mudança.
 - PDF: `main/services/proposals-pdf.ts` monta a página a partir dos dados (todo texto do usuário é escapado) com a identidade do relatório de horas, e `html-pdf.ts` imprime numa janela oculta sem JavaScript. O mesmo `html-pdf.ts` serve ao Docs.
-- Aprovar trava a proposta e guarda uma cópia do PDF em `Propostas/PDF/`. "Criar projeto nas Horas" usa o mesmo `hours.saveProject` da tela de Horas.
+- Aprovar trava a proposta, guarda o dia (`approvedAt`, que dá o gráfico do ano; nas aprovadas antes de existir vale o dia da emissão) e uma cópia do PDF em `Propostas/PDF/`. "Cobrar por e-mail" só abre um `mailto:` já escrito: o app não envia nada. "Criar projeto nas Horas" usa o mesmo `hours.saveProject` da tela de Horas.
 
 ## Projetos (repositórios, comandos e acessos)
 

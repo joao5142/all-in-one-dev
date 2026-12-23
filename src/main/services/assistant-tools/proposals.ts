@@ -55,6 +55,7 @@ export function proposalTools(ctx: ToolContext): ToolSet {
                     total: totals.total,
                     emitida: p.issuedAt,
                     validade: p.validUntil || null,
+                    aprovada: p.approvedAt || null,
                     projeto_nas_horas: hp.find((x) => x.id === p.hoursProjectId)?.name ?? null,
                     alertas,
                   }

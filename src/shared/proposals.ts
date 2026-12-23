@@ -67,6 +67,8 @@ export interface Proposal {
   issuedAt: string
   /** AAAA-MM-DD; vazio = sem validade. */
   validUntil: string
+  /** AAAA-MM-DD do dia em que o cliente aprovou; vazio enquanto não aprovou. */
+  approvedAt: string
   /** Projeto criado nas Horas a partir desta proposta. */
   hoursProjectId: string | null
   /** Onde ficou a cópia do PDF aprovada (relativo à pasta Propostas). */
@@ -142,6 +144,7 @@ export function newProposal(existing: Proposal[], now = new Date()): Proposal {
     entryPercent: 0,
     issuedAt: today,
     validUntil: addDays(today, 30),
+    approvedAt: '',
     hoursProjectId: null,
     approvedPdf: null,
     createdAt: now.toISOString(),
@@ -161,6 +164,7 @@ export function duplicateProposal(source: Proposal, existing: Proposal[], now = 
     steps: source.steps.map((s) => ({ ...s, id: newStep().id })),
     issuedAt: base.issuedAt,
     validUntil: base.validUntil,
+    approvedAt: '',
     hoursProjectId: null,
     approvedPdf: null,
     createdAt: base.createdAt,
@@ -215,6 +219,7 @@ function normalizeProposal(raw: unknown): Proposal | null {
   const status = raw.status
   const billing = raw.billing
   const now = new Date().toISOString()
+  const issuedAt = isValidDate(raw.issuedAt) ? raw.issuedAt : isoDay(new Date())
   return {
     id: str(raw.id, 60),
     number: str(raw.number, 30),
@@ -234,8 +239,10 @@ function normalizeProposal(raw: unknown): Proposal | null {
     terms: str(raw.terms),
     weeks: num(raw.weeks, 520),
     entryPercent: Math.min(100, num(raw.entryPercent) ?? 0),
-    issuedAt: isValidDate(raw.issuedAt) ? raw.issuedAt : isoDay(new Date()),
+    issuedAt,
     validUntil: isValidDate(raw.validUntil) ? raw.validUntil : '',
+    // Aprovadas antes de o app guardar este dia contam no dia da emissão.
+    approvedAt: status !== 'approved' ? '' : isValidDate(raw.approvedAt) ? raw.approvedAt : issuedAt,
     hoursProjectId: str(raw.hoursProjectId, 60) || null,
     approvedPdf: str(raw.approvedPdf, 300) || null,
     createdAt: str(raw.createdAt, 40) || now,
