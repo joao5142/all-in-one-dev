@@ -398,6 +398,16 @@ async function capture(theme, themeLabel) {
   if (want('inicio')) {
     await nav(page, 'Início')
     await wait(900)
+    // Duas das tarefas entram no dia, com duração.
+    const home = page.locator('div[data-tool="home"]')
+    await home.getByRole('button', { name: /Revisar PR do checkout/ }).click()
+    await home.getByRole('button', { name: 'Nova atividade' }).click()
+    for (const t of ['Tela de pedidos com filtro 2h', 'Reunião com a Clínica Aurora 45min tarde']) {
+      await home.getByRole('textbox', { name: 'Nova atividade' }).fill(t)
+      await page.keyboard.press('Enter')
+    }
+    await home.getByRole('button', { name: 'Nova atividade' }).click()
+    await wait(400)
     await shot(page, '01-inicio')
   }
   if (want('horas')) {
@@ -460,7 +470,12 @@ async function capture(theme, themeLabel) {
   if (want('docs')) {
     await nav(page, 'Docs')
     await wait(700)
-    await page.locator('[data-tool="docs"] :is(button,li):visible', { hasText: 'ADR-007' }).first().click()
+    const docs = page.locator('div[data-tool="docs"]')
+    await docs.locator('button[aria-expanded="false"]', { hasText: 'Loja' }).first().click()
+    await docs
+      .getByRole('button', { name: /ADR-007/ })
+      .first()
+      .click()
     await wait(1200)
     await shot(page, '06-docs')
   }
@@ -474,10 +489,11 @@ async function capture(theme, themeLabel) {
     await wait(500)
     await page.getByRole('button', { name: 'Nova proposta' }).first().click()
     await wait(300)
-    const T = '[data-tool="proposals"] '
-    await page.locator(T + 'input[placeholder^="Ex.: Portal"]').fill('Loja Exemplo · app de fidelidade')
-    await page.locator(T + 'label:has-text("Cliente") input').fill('Loja Exemplo')
-    await page.locator(T + 'label:has-text("A quem vai") input').fill('A/C: Marina, gerente de produto')
+    const T = 'div[data-tool="proposals"] '
+    const tool = page.locator('div[data-tool="proposals"]')
+    await tool.getByLabel('Título', { exact: true }).fill('Loja Exemplo · app de fidelidade')
+    await tool.getByLabel('Cliente', { exact: true }).fill('Loja Exemplo')
+    await tool.getByLabel('A quem vai').fill('A/C: Marina, gerente de produto')
     for (const [label, value] of [
       ['Valor por hora', '150'],
       ['Entrada', '30'],
@@ -494,18 +510,22 @@ async function capture(theme, themeLabel) {
       ['Testes, ajustes e publicação', 'Testes ponta a ponta e publicação nas lojas', '24'],
     ]
     for (let i = 0; i < steps.length; i++) {
-      if (i > 0) await page.locator(T + 'tfoot button:has-text("Etapa")').click()
+      if (i > 0)
+        await tool.getByRole('group', { name: 'Total' }).getByRole('button', { name: 'Etapa' }).click()
       await page.getByLabel(`Título da etapa ${i + 1}`).fill(steps[i][0])
       await page.getByLabel(`Descrição da etapa ${i + 1}`).fill(steps[i][1])
       const h = page.getByLabel(`Horas da etapa ${i + 1}`)
       await h.fill(steps[i][2])
       await h.blur()
     }
-    await page
-      .locator(T + 'label:has-text("Contexto") textarea')
+    await tool
+      .getByLabel('Contexto')
       .fill('Clientes compram uma vez e não voltam; o programa de pontos quer trazer a segunda compra.')
     await wait(900)
-    await page.locator(T + 'input[placeholder^="Ex.: Portal"]').scrollIntoViewIfNeeded()
+    await page
+      .locator(T + 'fieldset')
+      .first()
+      .evaluate((el) => el.parentElement.scrollTo(0, 0))
     await shot(page, '08-propostas')
   }
   if (want('projetos')) {

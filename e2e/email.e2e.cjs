@@ -139,6 +139,22 @@ async function fake(app) {
   page.on('request', (r) => /^https?:/.test(r.url()) && requests.push(r.url()))
   await page.getByRole('button', { name: 'Usar esta pasta' }).click()
   await fake(app)
+  // O Início já leu as propostas: reabre para a tela conhecer esta.
+  await page.evaluate(() =>
+    window.api.proposals.save({
+      version: 1,
+      proposals: [
+        {
+          id: 'p1',
+          number: '2026-001',
+          title: 'Portal do cliente',
+          contact: 'A/C: Marina Lopes',
+          status: 'sent',
+        },
+      ],
+    }),
+  )
+  await page.reload()
   const nav = (n) =>
     page
       .locator('nav[aria-label="Navegação"] button')
@@ -237,21 +253,6 @@ async function fake(app) {
   await page.keyboard.press('Escape')
   await look.waitFor({ state: 'detached' })
   await chips.getByRole('button', { name: /^Todas/ }).click()
-
-  await page.evaluate(() =>
-    window.api.proposals.save({
-      version: 1,
-      proposals: [
-        {
-          id: 'p1',
-          number: '2026-001',
-          title: 'Portal do cliente',
-          contact: 'A/C: Marina Lopes',
-          status: 'sent',
-        },
-      ],
-    }),
-  )
 
   // Abrir o e-mail hostil
   await people.filter({ hasText: 'Marina Lopes' }).getByRole('button').click()

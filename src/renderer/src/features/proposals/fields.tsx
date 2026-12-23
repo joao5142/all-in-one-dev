@@ -1,26 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { formatMoney, parseMoney } from '@shared/hours'
 import { cn } from '@/lib/cn'
 
 export const INPUT =
   'h-[34px] w-full rounded-lg border border-line bg-surface-1 px-2.5 text-[13px] outline-hidden focus:border-ink-faint disabled:opacity-60'
-
-export function Field({
-  label,
-  children,
-  className,
-}: {
-  label: string
-  children: ReactNode
-  className?: string
-}) {
-  return (
-    <label className={cn('flex min-w-0 flex-col gap-1 text-xs font-semibold text-ink-faint', className)}>
-      {label}
-      <span className="contents text-[13px] font-normal text-ink">{children}</span>
-    </label>
-  )
-}
 
 interface ValueInputProps {
   value: number | null
@@ -29,6 +12,8 @@ interface ValueInputProps {
   placeholder?: string
   disabled?: boolean
   className?: string
+  /** Sem a caixa: dentro da folha, o campo é só o texto. */
+  bare?: boolean
 }
 
 /** Campo de valor em reais: aceita "1.968,50", "1968.5" ou "82"; confere ao sair do campo. */
@@ -39,6 +24,7 @@ export function MoneyInput({
   placeholder = 'R$ 0,00',
   disabled,
   className,
+  bare,
 }: ValueInputProps) {
   const shown = value === null ? '' : formatMoney(value)
   const [text, setText] = useState(shown)
@@ -66,7 +52,12 @@ export function MoneyInput({
           setBad(true)
         }
       }}
-      className={cn(INPUT, 'text-right font-mono', bad && 'border-danger', className)}
+      className={cn(
+        !bare && INPUT,
+        !bare && 'text-right font-mono',
+        bad && (bare ? 'text-danger underline' : 'border-danger'),
+        className,
+      )}
     />
   )
 }
@@ -74,7 +65,15 @@ export function MoneyInput({
 const numberText = (n: number | null): string => (n === null ? '' : String(n).replace('.', ','))
 
 /** Número simples (horas, semanas, %): aceita vírgula ou ponto. */
-export function NumberInput({ value, onChange, label, placeholder, disabled, className }: ValueInputProps) {
+export function NumberInput({
+  value,
+  onChange,
+  label,
+  placeholder,
+  disabled,
+  className,
+  bare,
+}: ValueInputProps) {
   const shown = numberText(value)
   const [text, setText] = useState(shown)
   const [bad, setBad] = useState(false)
@@ -99,7 +98,12 @@ export function NumberInput({ value, onChange, label, placeholder, disabled, cla
         if (!Number.isFinite(n) || n < 0) return setBad(true)
         onChange(Math.round(n * 100) / 100)
       }}
-      className={cn(INPUT, 'text-right font-mono', bad && 'border-danger', className)}
+      className={cn(
+        !bare && INPUT,
+        !bare && 'text-right font-mono',
+        bad && (bare ? 'text-danger underline' : 'border-danger'),
+        className,
+      )}
     />
   )
 }

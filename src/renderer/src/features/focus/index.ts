@@ -4,7 +4,7 @@
  */
 export { SettingsPanel } from './components/SettingsPanel'
 export { FocusOverlay } from './components/FocusOverlay'
-export { TaskList } from './components/TaskList'
+export { focusOn } from './focus-on'
 export { TimerEngine, useRemaining } from './useClock'
 export { computeStreak, formatMinutes, minutesOn, parseTaskInput } from './lib/focus-logic'
 export { useFocusSettings } from './stores/settings-store'

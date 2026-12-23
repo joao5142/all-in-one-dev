@@ -86,7 +86,7 @@ export function FocusTool() {
                 max={900}
                 className="flex flex-col border-l border-line px-6 py-6 in-data-[theme='papel']:bg-surface-1"
               >
-                <TaskList editable />
+                <TaskList />
               </ResizablePane>
             )}
           </div>

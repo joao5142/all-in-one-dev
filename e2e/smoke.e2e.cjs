@@ -61,12 +61,15 @@ const SHOTS = out('smoke')
   await nav('Início')
   await page.waitForTimeout(800)
   await page.screenshot({ path: SHOTS + '/smoke-inicio.png' })
-  console.log('card:', (await vis('main').innerText()).slice(0, 400).replace(/\n/g, ' | '))
-  ok('Início mostra o mês', /1 dia lançado/.test(await vis('main').innerText()))
-  await vis('button:has-text("Lançar hoje")').click()
+  const week = page.locator('main section[aria-label="Horas da semana"]')
+  ok('Início mostra o mês', / com 1 dia/.test(await week.innerText()), await week.innerText())
+  await week
+    .locator('button', { hasText: /^hoje|^seg/ })
+    .last()
+    .click()
   await page.waitForTimeout(500)
   ok(
-    'Lançar hoje abre Horas e foca',
+    'clicar no dia abre Horas e foca',
     await page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'O que foi feito'),
   )
   // Assistente → ⋯ → Ajustes do assistente rola até a seção

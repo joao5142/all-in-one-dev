@@ -187,7 +187,7 @@ const TISS =
   await page.waitForTimeout(600)
   await page.getByRole('button', { name: 'Nova proposta' }).first().click()
   await page.waitForTimeout(200)
-  await page.locator('div[data-tool="proposals"] input[placeholder^="Ex.: Portal"]').fill('Minha')
+  await page.locator('div[data-tool="proposals"]').getByLabel('Título', { exact: true }).fill('Minha')
   await page.waitForTimeout(900)
   const file = path.join(root, 'Propostas', 'propostas.json')
   const data = JSON.parse(fs.readFileSync(file, 'utf8'))
@@ -202,6 +202,7 @@ const TISS =
     BrowserWindow.getAllWindows()[0].webContents.send('proposals:changed'),
   )
   await page.waitForTimeout(800)
+  await page.locator('div[data-tool="proposals"]').getByRole('button', { name: 'Todas' }).click()
   ok(
     'tela de Propostas mostra o rascunho novo sem reabrir',
     /Rascunho do assistente/.test(await page.locator('div[data-tool="proposals"]').innerText()),

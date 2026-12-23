@@ -3,7 +3,6 @@ import { GripVertical, Plus, Trash2 } from 'lucide-react'
 import { Button, IconButton } from '@/components/ui/Button'
 import { Tag } from '@/components/ui/Tag'
 import { cn } from '@/lib/cn'
-import { localDay } from '@/lib/time'
 import { useNav } from '@/app/nav-store'
 import { parseTaskInput } from '../lib/focus-logic'
 import { PRIORITY_LABEL, useTasks, type Priority, type Task } from '../stores/tasks-store'
@@ -11,17 +10,8 @@ import { useTimer } from '../stores/timer-store'
 
 type Filter = 'todas' | 'abertas' | 'feitas'
 
-interface TaskListProps {
-  /** Mostrar campo de nova tarefa e filtros. */
-  editable?: boolean
-  /** Limite de itens (tela inicial). */
-  limit?: number
-  /** Campo simples "+ Nova tarefa" no fim da lista (tela inicial). */
-  quickAdd?: boolean
-}
-
-/** Lista única de tarefas usada na tela inicial e no Foco. */
-export function TaskList({ editable = false, limit, quickAdd = false }: TaskListProps) {
+/** A lista de tarefas do Foco (a mesma do Plano e do Início). */
+export function TaskList() {
   const tasks = useTasks((s) => s.tasks)
   const [filter, setFilter] = useState<Filter>('abertas')
   const [tag, setTag] = useState<string | null>(null)
@@ -34,59 +24,45 @@ export function TaskList({ editable = false, limit, quickAdd = false }: TaskList
 
   let visible = tasks.filter((t) => (filter === 'todas' ? true : filter === 'feitas' ? t.done : !t.done))
   if (tag) visible = visible.filter((t) => t.tags.includes(tag))
-  if (!editable) {
-    // Tela inicial: o que é para agora. O que o Plano deixou para outro dia, e o que foi feito
-    // em dias passados, não entra.
-    const today = localDay()
-    visible = [
-      ...tasks.filter((t) => !t.done && (!t.day || t.day <= today)),
-      ...tasks.filter((t) => t.done && (!t.doneAt || localDay(new Date(t.doneAt)) === today)),
-    ]
-  }
-  if (limit) visible = visible.slice(0, limit)
 
   return (
     <div className="flex flex-col gap-3">
-      {editable && (
-        <div className="flex items-baseline gap-2">
-          <h2 className="text-[15px] font-semibold">Tarefas</h2>
-          <span className="text-xs text-ink-faint">
-            {counts.abertas} {counts.abertas === 1 ? 'aberta' : 'abertas'}
-          </span>
-          <span className="flex-1" />
-          {counts.feitas > 0 && (
-            <button
-              type="button"
-              onClick={() => useTasks.getState().clearDone()}
-              className="text-xs text-ink-muted underline-offset-2 hover:text-ink hover:underline"
-            >
-              Limpar feitas
-            </button>
-          )}
-        </div>
-      )}
-      {editable && <NewTaskForm />}
-      {editable && (
-        <div role="group" aria-label="Mostrar" className="flex flex-wrap gap-1">
-          {(['abertas', 'feitas', 'todas'] as Filter[]).map((f) => (
-            <button
-              key={f}
-              type="button"
-              aria-pressed={filter === f}
-              onClick={() => setFilter(f)}
-              className={cn(
-                'h-7 rounded-full border px-2.5 text-xs capitalize',
-                filter === f
-                  ? 'border-line bg-surface-2 font-semibold text-ink'
-                  : 'border-transparent text-ink-muted hover:text-ink',
-              )}
-            >
-              {f} <span className="font-normal text-ink-faint">{counts[f]}</span>
-            </button>
-          ))}
-        </div>
-      )}
-      {editable && tags.length > 0 && (
+      <div className="flex items-baseline gap-2">
+        <h2 className="text-[15px] font-semibold">Tarefas</h2>
+        <span className="text-xs text-ink-faint">
+          {counts.abertas} {counts.abertas === 1 ? 'aberta' : 'abertas'}
+        </span>
+        <span className="flex-1" />
+        {counts.feitas > 0 && (
+          <button
+            type="button"
+            onClick={() => useTasks.getState().clearDone()}
+            className="text-xs text-ink-muted underline-offset-2 hover:text-ink hover:underline"
+          >
+            Limpar feitas
+          </button>
+        )}
+      </div>
+      <NewTaskForm />
+      <div role="group" aria-label="Mostrar" className="flex flex-wrap gap-1">
+        {(['abertas', 'feitas', 'todas'] as Filter[]).map((f) => (
+          <button
+            key={f}
+            type="button"
+            aria-pressed={filter === f}
+            onClick={() => setFilter(f)}
+            className={cn(
+              'h-7 rounded-full border px-2.5 text-xs capitalize',
+              filter === f
+                ? 'border-line bg-surface-2 font-semibold text-ink'
+                : 'border-transparent text-ink-muted hover:text-ink',
+            )}
+          >
+            {f} <span className="font-normal text-ink-faint">{counts[f]}</span>
+          </button>
+        ))}
+      </div>
+      {tags.length > 0 && (
         <div role="group" aria-label="Filtrar por tag" className="flex flex-wrap gap-1.5">
           {tags.map((t) => (
             <Tag
@@ -102,32 +78,10 @@ export function TaskList({ editable = false, limit, quickAdd = false }: TaskList
       {visible.length === 0 && <p className="py-3 text-ink-faint">Nenhuma tarefa por aqui.</p>}
       <ul className="flex flex-col">
         {visible.map((t) => (
-          <TaskRow key={t.id} task={t} draggable={editable} />
+          <TaskRow key={t.id} task={t} />
         ))}
       </ul>
-      {quickAdd && <QuickTask />}
     </div>
-  )
-}
-
-function QuickTask() {
-  const [text, setText] = useState('')
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault()
-        useTasks.getState().add(text)
-        setText('')
-      }}
-    >
-      <input
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        aria-label="Nova tarefa"
-        placeholder="+ Nova tarefa"
-        className="h-9 w-full bg-transparent px-1 text-ink outline-hidden placeholder:text-ink-faint focus:placeholder:text-ink-muted"
-      />
-    </form>
   )
 }
 
@@ -198,7 +152,7 @@ function PriorityDot({ priority }: { priority: Priority }) {
   )
 }
 
-function TaskRow({ task, draggable }: { task: Task; draggable: boolean }) {
+function TaskRow({ task }: { task: Task }) {
   const { toggle, remove, move } = useTasks.getState()
   const active = useTimer((s) => s.activeTaskId === task.id)
   const focusOn = () => {
@@ -207,9 +161,9 @@ function TaskRow({ task, draggable }: { task: Task; draggable: boolean }) {
   }
   return (
     <li
-      draggable={draggable}
+      draggable
       onDragStart={(e) => e.dataTransfer.setData('text/x-task', task.id)}
-      onDragOver={(e) => draggable && e.dataTransfer.types.includes('text/x-task') && e.preventDefault()}
+      onDragOver={(e) => e.dataTransfer.types.includes('text/x-task') && e.preventDefault()}
       onDrop={(e) => {
         const id = e.dataTransfer.getData('text/x-task')
         if (id && id !== task.id) move(id, task.id)
@@ -226,11 +180,9 @@ function TaskRow({ task, draggable }: { task: Task; draggable: boolean }) {
         active ? 'border-transparent bg-hue/10' : 'border-line hover:bg-surface-2/60',
       )}
     >
-      {draggable && (
-        <span data-no-toggle className="flex flex-none cursor-grab text-ink-faint">
-          <GripVertical size={14} />
-        </span>
-      )}
+      <span data-no-toggle className="flex flex-none cursor-grab text-ink-faint">
+        <GripVertical size={14} />
+      </span>
       <input
         type="checkbox"
         checked={task.done}
@@ -270,15 +222,13 @@ function TaskRow({ task, draggable }: { task: Task; draggable: boolean }) {
         )}
       </span>
       <PriorityDot priority={task.priority} />
-      {draggable && (
-        <IconButton
-          label="Excluir tarefa"
-          onClick={() => remove(task.id)}
-          className="sr-only focus-visible:not-sr-only group-hover:not-sr-only"
-        >
-          <Trash2 size={14} />
-        </IconButton>
-      )}
+      <IconButton
+        label="Excluir tarefa"
+        onClick={() => remove(task.id)}
+        className="sr-only focus-visible:not-sr-only group-hover:not-sr-only"
+      >
+        <Trash2 size={14} />
+      </IconButton>
     </li>
   )
 }

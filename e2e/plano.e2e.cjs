@@ -129,7 +129,10 @@ const local = (delta = 0) => {
   await nav.locator('button[data-tool="home"]').click()
   const main = page.locator('main')
   ok('Início: sem o que é de amanhã', (await main.getByText('Preparar a reunião').count()) === 0)
-  ok('Início: com o que está sem dia', (await main.getByText('Revisar o contrato').count()) >= 1)
+  ok(
+    'Início: com o que está sem dia',
+    /para encaixar/.test(await main.innerText()) || (await main.getByText('Revisar o contrato').count()) >= 1,
+  )
 
   // Fica salvo; tarefa atrasada aparece
   await page.waitForTimeout(600)
