@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { LibraryEntry } from '@shared/library'
 import { matches } from '@/lib/search'
-import { collectTags, filterNotes, noteKind } from './notes-logic'
+import { collectTags, filterNotes, noteDate, noteKind, noteLabel } from './notes-logic'
 
 const entry = (path: string, tags: string[] = [], text = ''): LibraryEntry => ({
   path,
@@ -20,17 +20,9 @@ describe('notes-logic', () => {
     entry('Banco/consultas.sql', ['sql'], 'select'),
   ]
 
-  it('inclui notas de subpastas', () => {
-    expect(filterNotes(entries, 'Projetos', '', null, matches).map((e) => e.path)).toEqual([
-      'Projetos/API/ideias.md',
-      'Projetos/roadmap.md',
-    ])
-    expect(filterNotes(entries, '', '', null, matches)).toHaveLength(3)
-  })
-
   it('filtra por texto e por tag', () => {
-    expect(filterNotes(entries, '', 'parser', null, matches)).toHaveLength(1)
-    expect(filterNotes(entries, '', '', 'sql', matches)[0].path).toBe('Banco/consultas.sql')
+    expect(filterNotes(entries, 'parser', null, matches)).toHaveLength(1)
+    expect(filterNotes(entries, '', 'sql', matches)[0].path).toBe('Banco/consultas.sql')
   })
 
   it('reconhece o tipo pela extensão e conta tags', () => {
@@ -41,5 +33,15 @@ describe('notes-logic', () => {
       ['plano', 1],
       ['sql', 1],
     ])
+  })
+
+  it('mostra o nome sem extensão e a data curta', () => {
+    expect(noteLabel('Checklist de deploy.md')).toBe('Checklist de deploy')
+    expect(noteLabel('consulta.sql')).toBe('consulta.sql')
+    const now = new Date(2026, 11, 23, 15)
+    expect(noteDate(new Date(2026, 11, 23, 9, 5).getTime(), now)).toBe('09:05')
+    expect(noteDate(new Date(2026, 11, 22, 23).getTime(), now)).toBe('ontem')
+    expect(noteDate(new Date(2026, 11, 3).getTime(), now)).toBe('3 dez')
+    expect(noteDate(new Date(2025, 10, 3).getTime(), now)).toBe('nov 2025')
   })
 })

@@ -23,6 +23,7 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { ResizablePane } from '@/components/ui/ResizablePane'
 import { toast } from '@/lib/toast'
 import { findNode, useLibrary } from '@/platform/library/library-store'
+import { PathTrail } from '@/platform/library/PathTrail'
 import { useOpenRequest } from '@/platform/library/useOpenRequest'
 import { usePathChange } from '@/platform/library/usePathChange'
 import { api } from '@/lib/api'
@@ -30,7 +31,7 @@ import { cn } from '@/lib/cn'
 import { errorMessage } from '@/lib/errors'
 import { useHotkey } from '@/lib/useHotkey'
 import { DocBar } from './DocBar'
-import { titleOf } from './doc-actions'
+import { renameDoc, titleOf } from './doc-actions'
 import { DocList, type DocItem } from './DocList'
 import { DocReader } from './DocReader'
 import { BLANK_TEMPLATE, customType, isCustom, templateFor, typeInfo } from './doc-types'
@@ -38,7 +39,7 @@ import { htmlForPdf, resolveImage, resolveTarget, sectionId } from './doc-render
 import { isDirty, useDocs } from './docs-store'
 import { NewDocDialog, type NewDocInput } from './NewDocDialog'
 import { AREA, AUTOSAVE_MS, isDoc, reserved, flatten, foldersOf } from './docs-paths'
-import { ModeSwitch, Welcome } from './DocsChrome'
+import { Welcome } from './DocsChrome'
 
 /** Docs: documentos técnicos com modelo (ADR, RFC, postmortem…), do antigo Tech Lead Docs. */
 export function DocsTool() {
@@ -318,10 +319,22 @@ export function DocsTool() {
       {!focus && (
         <PageHeader
           title="Docs"
-          context={<span className="text-xs text-ink-muted">{docs.length} documentos</span>}
+          context={
+            active ? (
+              <button
+                type="button"
+                title="Renomear (o título é o nome do arquivo)"
+                onClick={() => void renameDoc(active)}
+                className="min-w-0 rounded-md px-1.5 py-1 hover:bg-surface-2"
+              >
+                <PathTrail folder={parentOf(active)} name={titleOf(active)} />
+              </button>
+            ) : (
+              <span className="text-xs text-ink-muted">{docs.length} documentos</span>
+            )
+          }
           actions={
             <>
-              <ModeSwitch />
               <Button
                 variant="outline"
                 icon={<Download size={14} />}
@@ -377,15 +390,15 @@ export function DocsTool() {
         {(listOpen || !active) && !focus && (
           <ResizablePane
             as="aside"
-            id="docs.list"
+            id="docs.tree"
             side="left"
             label="lista de documentos"
-            defaultSize={260}
-            min={200}
-            max={480}
+            defaultSize={336}
+            min={220}
+            max={520}
             className="border-r border-line"
           >
-            <DocList docs={docs} folders={folders} active={active} onNew={(f) => setNewIn(f)} />
+            <DocList docs={docs} active={active} onNew={setNewIn} />
           </ResizablePane>
         )}
 

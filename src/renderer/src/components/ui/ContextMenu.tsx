@@ -25,14 +25,14 @@ export function ContextMenuHost() {
 
   if (!items) return null
   const left = Math.min(x, window.innerWidth - 230)
-  const top = Math.min(y, window.innerHeight - items.length * 32 - 16)
+  const top = Math.max(8, Math.min(y, window.innerHeight - items.length * 32 - 16))
 
   return (
     <div
       ref={ref}
       role="menu"
-      style={{ left, top }}
-      className="fixed z-90 min-w-[200px] rounded-lg border border-line bg-surface-1 p-1 shadow-2xl"
+      style={{ left, top, maxHeight: window.innerHeight - top - 8 }}
+      className="fixed z-90 min-w-[200px] overflow-y-auto rounded-lg border border-line bg-surface-1 p-1 shadow-2xl"
     >
       {items.map((item, i) =>
         item === 'separator' ? (

@@ -28,12 +28,22 @@ const STATUS_DOT: Record<DocStatus, string> = {
   Deprecated: 'border border-ink-faint',
 }
 
+/** Cor da situação escrita. */
+// eslint-disable-next-line react-refresh/only-export-components
+export const STATUS_TEXT: Record<DocStatus, string> = {
+  Draft: 'text-ink-muted',
+  Review: 'text-warn',
+  Approved: 'text-ok',
+  Rejected: 'text-danger',
+  Deprecated: 'text-ink-muted',
+}
+
 export function StatusDot({ status, className }: { status: DocStatus; className?: string }) {
   return (
     <span
       role="img"
-      aria-label={`${status} (${STATUS_LABEL[status]})`}
-      title={`${status} · ${STATUS_LABEL[status]}`}
+      aria-label={STATUS_LABEL[status]}
+      title={STATUS_LABEL[status]}
       className={cn('h-[7px] w-[7px] flex-none rounded-full', STATUS_DOT[status], className)}
     />
   )

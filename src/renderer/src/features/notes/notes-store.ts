@@ -8,6 +8,8 @@ import { persistStorage } from '@/lib/persist-storage'
 import { NOTE_EXTENSIONS } from './notes-logic'
 
 export type PreviewMode = 'edit' | 'split' | 'preview'
+/** Pastas, ou todas juntas pela data. */
+export type NotesList = 'folders' | 'recent'
 
 interface NotesState {
   entries: LibraryEntry[]
@@ -17,6 +19,7 @@ interface NotesState {
   query: string
   tag: string | null
   preview: PreviewMode
+  list: NotesList
 
   scan: () => Promise<void>
   open: (path: string) => Promise<void>
@@ -27,6 +30,7 @@ interface NotesState {
   setQuery: (q: string) => void
   setTag: (t: string | null) => void
   setPreview: (p: PreviewMode) => void
+  setList: (list: NotesList) => void
   setOpenPath: (p: string | null) => void
 }
 
@@ -40,6 +44,7 @@ export const useNotes = create<NotesState>()(
       query: '',
       tag: null,
       preview: 'split',
+      list: 'folders',
 
       scan: async () => {
         try {
@@ -77,13 +82,14 @@ export const useNotes = create<NotesState>()(
       setQuery: (query) => set({ query }),
       setTag: (tag) => set({ tag }),
       setPreview: (preview) => set({ preview }),
+      setList: (list) => set({ list }),
       setOpenPath: (openPath) => set({ openPath }),
     }),
     {
       name: 'notes-ui',
       storage: persistStorage,
       version: 1,
-      partialize: (s) => ({ openPath: s.openPath, preview: s.preview }),
+      partialize: (s) => ({ openPath: s.openPath, preview: s.preview, list: s.list }),
       // Ao reabrir o app, recarrega a última nota do disco.
       onRehydrateStorage: () => (state) => {
         if (state?.openPath) void state.open(state.openPath)
