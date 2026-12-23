@@ -27,8 +27,9 @@ export function MenuSettings() {
         <Group group="tools" />
       </div>
       <p className="text-xs leading-relaxed text-ink-muted">
-        Esconder só tira do menu: nada é apagado, e o Ctrl K e os atalhos continuam abrindo a tela. Com o
-        tempo rodando, o Foco aparece mesmo escondido. Início e Ajustes ficam sempre.
+        Esconder só tira do menu: nada é apagado, e o Ctrl K e os atalhos continuam abrindo a tela. Com o Foco
+        escondido, a contagem aparece no fim do menu, em &quot;escondidos&quot;. Início e Ajustes ficam
+        sempre.
       </p>
     </div>
   )

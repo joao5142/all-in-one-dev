@@ -54,20 +54,25 @@ const launch = async () => {
   await page.getByRole('heading', { name: 'XML', exact: true, level: 1 }).waitFor({ timeout: 10000 })
   ok('o Ctrl K abre a tela escondida', true)
 
-  // Foco rodando aparece mesmo escondido
+  // Foco escondido não volta, nem rodando nem pausado; a contagem fica na linha dos escondidos
   await page.keyboard.press('Control+k')
   await page.getByRole('textbox', { name: 'Buscar' }).fill('foco de 15')
   await page.keyboard.press('Enter')
-  await item('focus').waitFor()
-  ok('com o tempo rodando, o Foco volta', true)
+  const hiddenLine = nav.getByRole('button', { name: /^6 escondidos/ })
+  await hiddenLine.getByText(/^1[45]:\d\d$/).waitFor()
+  ok('com o tempo rodando, o Foco continua escondido', (await item('focus').count()) === 0)
+  await page.screenshot({ path: OUT + '/4b-foco-escondido.png' })
 
   // Fica salvo
   await page.waitForTimeout(600)
   await app.close()
   ;({ app, page, nav } = await launch())
-  await nav.getByRole('button', { name: '6 escondidos' }).waitFor()
-  ok('fica salvo ao reabrir', (await item('xml').count()) === 0)
-  await nav.getByRole('button', { name: '6 escondidos' }).click()
+  await nav.getByRole('button', { name: /^6 escondidos/ }).waitFor()
+  ok(
+    'fica salvo ao reabrir, com a sessão do Foco em andamento',
+    (await nav.locator('button[data-tool="xml"], button[data-tool="focus"]').count()) === 0,
+  )
+  await nav.getByRole('button', { name: /^6 escondidos/ }).click()
   await page.waitForTimeout(200)
   await page.screenshot({ path: OUT + '/5-escondidos.png' })
   await nav.getByRole('button', { name: 'Mostrar XML no menu' }).click()

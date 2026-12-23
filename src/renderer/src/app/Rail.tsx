@@ -21,11 +21,8 @@ import { TOOLS, type ToolDef, type ToolGroup } from './tools'
 export function Rail() {
   const groups: ToolGroup[] = ['start', 'daily', 'business', 'tools']
   const hidden = useMenu((s) => s.hidden)
-  // Com o tempo rodando, o Foco volta para o contador não sumir.
-  const focusBusy = useTimer((s) => s.status !== 'idle')
-  const visible = (t: ToolDef) => !hidden.includes(t.id) || (t.id === 'focus' && focusBusy)
   const sections = groups
-    .map((group) => ({ group, tools: TOOLS.filter((t) => t.group === group && visible(t)) }))
+    .map((group) => ({ group, tools: TOOLS.filter((t) => t.group === group && !hidden.includes(t.id)) }))
     .filter((s) => s.tools.length > 0)
   return (
     <ResizablePane
@@ -81,6 +78,8 @@ function HiddenTools() {
         <span className="flex-1">
           {hidden.length} {hidden.length === 1 ? 'escondido' : 'escondidos'}
         </span>
+        {/* Com o Foco escondido, a contagem continua à vista aqui. */}
+        {hidden.includes('focus') && <TimerBadge />}
         <ChevronDown size={14} className={cn('transition-transform', open && 'rotate-180')} />
       </button>
       {open &&
