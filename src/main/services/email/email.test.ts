@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import tls from 'node:tls'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { KvStore } from '../kv-store'
 import { EmailAccounts } from './email-accounts'
 import { EmailService } from './email-service'
@@ -164,7 +164,25 @@ describe('e-mail por IMAP', () => {
 
   it('senha errada e certificado desconhecido têm mensagem clara', async () => {
     await expect(service.test({ ...input(), password: 'x' })).rejects.toThrow(/recusou o usuário ou a senha/)
-    await expect(new EmailService(accounts).test(input())).rejects.toThrow(/certificado/)
+    await expect(new EmailService(accounts).test(input())).rejects.toThrow(/não confia no certificado/)
+    // Certificado confiável, mas de outro endereço: continua recusado, e diz de quem ele é.
+    await expect(service.test({ ...input(), host: '127.0.0.1' })).rejects.toThrow(/Ele é de localhost/)
+    expect(imap.commands.filter((c) => /certa/.test(c))).toEqual([])
+  })
+
+  it('aceita a autoridade que o sistema aceita (antivírus que inspeciona o e-mail)', async () => {
+    const real = tls.getCACertificates
+    const spy = vi
+      .spyOn(tls, 'getCACertificates')
+      .mockImplementation((type) => (type === 'system' ? [imap.ca] : real(type)))
+    try {
+      const plain = new EmailService(accounts)
+      expect(await plain.test(input())).toBe(1)
+      await expect(plain.test({ ...input(), host: '127.0.0.1' })).rejects.toThrow(/não é deste endereço/)
+      plain.close()
+    } finally {
+      spy.mockRestore()
+    }
   })
 
   it('a senha guardada não segue para outro servidor', async () => {

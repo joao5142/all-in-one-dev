@@ -1,3 +1,4 @@
+import tls from 'node:tls'
 import { ImapFlow, type FetchMessageObject, type MessageStructureObject } from 'imapflow'
 import PostalMime, { type Address, type Email } from 'postal-mime'
 import {
@@ -26,6 +27,7 @@ export function describeImapError(error: unknown): string {
     authenticationFailed?: boolean
     message?: string
     responseText?: string
+    cert?: { subjectaltname?: string }
   }
   const text = `${e?.code ?? ''} ${e?.message ?? ''}`
   if (e?.authenticationFailed)
@@ -33,11 +35,31 @@ export function describeImapError(error: unknown): string {
   if (/ENOTFOUND|EAI_AGAIN/.test(text)) return 'Servidor não encontrado. Confira o endereço e a internet.'
   if (/ECONNREFUSED/.test(text)) return 'O servidor recusou a conexão nesta porta.'
   if (/TIMEOUT|ETIMEDOUT|CONNECT_TIMEOUT/i.test(text)) return 'O servidor demorou demais para responder.'
-  if (/CERT|SELF_SIGNED|UNABLE_TO_VERIFY|ALTNAME/i.test(text))
-    return 'O certificado do servidor não é válido, então a conexão foi recusada. Confira o endereço do servidor.'
+  if (/ALTNAME/i.test(text)) {
+    const names = [...(e?.cert?.subjectaltname ?? '').matchAll(/DNS:([\w.*-]{1,100})/g)]
+      .slice(0, 2)
+      .map((m) => m[1])
+    const owner = names.length ? ` Ele é de ${names.join(' e ')}.` : ''
+    return `O certificado não é deste endereço, então a conexão foi recusada.${owner} Confira o servidor nas instruções do seu provedor de e-mail.`
+  }
+  if (/CERT|SELF_SIGNED|UNABLE_TO_VERIFY|UNABLE_TO_GET_ISSUER/i.test(text))
+    return 'O computador não confia no certificado que chegou, então a conexão foi recusada. Um antivírus ou a rede pode estar no meio da conexão.'
   if (/SSL|TLS|EPROTO|wrong version/i.test(text))
     return 'O servidor não usa TLS nesta porta. O app só conecta com TLS (em geral, a porta 993).'
   return 'Não deu para falar com o servidor de e-mail.'
+}
+
+/**
+ * As autoridades que o Node traz e as que o sistema aceita, como fazem o navegador e o Outlook.
+ * Antivírus e redes de empresa que inspecionam o e-mail usam um certificado próprio, instalado no
+ * sistema; só com a lista do Node a conexão era recusada. A conferência continua a mesma.
+ */
+function trustedAuthorities(): string[] | undefined {
+  try {
+    return [...tls.getCACertificates('default'), ...tls.getCACertificates('system')]
+  } catch {
+    return undefined // fica a lista do Node
+  }
 }
 
 function hasAttachment(node: MessageStructureObject | undefined): boolean {
@@ -85,7 +107,7 @@ export class EmailService {
       connectionTimeout: 15_000,
       greetingTimeout: 10_000,
       socketTimeout: 60_000,
-      tls: { rejectUnauthorized: true, minVersion: 'TLSv1.2', ...(this.ca ? { ca: this.ca } : {}) },
+      tls: { rejectUnauthorized: true, minVersion: 'TLSv1.2', ca: this.ca ?? trustedAuthorities() },
     })
     client.on('error', () => undefined) // o erro chega na chamada em andamento
     try {

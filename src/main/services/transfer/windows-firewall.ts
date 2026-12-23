@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import path from 'node:path'
-import type { FirewallState } from '../../../shared/transfer'
+import type { FirewallInfo, FirewallState } from '../../../shared/transfer'
 
 /**
  * O celular é quem procura este PC, então o primeiro pacote vem de fora. O Firewall do Windows
@@ -22,6 +22,8 @@ export interface FirewallSnapshot {
   blockAll: number
   /** Regras de entrada, ativas, deste programa. */
   rules: Array<{ allow: boolean; profiles: number; protocol: number }>
+  /** Firewalls de outros programas (antivírus) registrados e ligados. */
+  others?: string[]
 }
 
 /** O pacote do celular passa? Bloqueio vale mais que permissão, como no Windows. */
@@ -33,7 +35,9 @@ export function judge(s: FirewallSnapshot): FirewallState {
     const here = rules.filter((r) => r.profiles & p)
     return here.length > 0 && here.every((r) => r.allow)
   }
-  return active.every(passes) ? 'ok' : 'blocked'
+  if (!active.every(passes)) return 'blocked'
+  // O Windows deixa passar, mas a palavra final é do firewall do antivírus, e o dele não dá para ler.
+  return s.others?.length ? 'other' : 'ok'
 }
 
 /** O caminho entra em base64: nenhum caractere dele vira comando. */
@@ -53,8 +57,13 @@ foreach ($p in 1, 2, 4) {
   if ($f.FirewallEnabled($p)) { $enabled = $enabled -bor $p }
   if ($f.BlockAllInboundTraffic($p)) { $blockAll = $blockAll -bor $p }
 }
+$others = @()
+try {
+  $others = @(Get-CimInstance -Namespace root/SecurityCenter2 -ClassName FirewallProduct |
+    Where-Object { ($_.productState -band 0xF000) -eq 0x1000 } | ForEach-Object { [string]$_.displayName })
+} catch { }
 $rules = @($mine | ForEach-Object { @{ allow = ($_.Action -eq 1); profiles = $_.Profiles; protocol = $_.Protocol } })
-ConvertTo-Json -Compress -Depth 3 @{ current = $f.CurrentProfileTypes; enabled = $enabled; blockAll = $blockAll; rules = $rules }`
+ConvertTo-Json -Compress -Depth 3 @{ current = $f.CurrentProfileTypes; enabled = $enabled; blockAll = $blockAll; rules = $rules; others = $others }`
 
 /**
  * Roda como administrador. Desliga (não apaga) os bloqueios de UDP deste programa e cria uma
@@ -108,12 +117,16 @@ function run(script: string, timeout: number): Promise<string> {
 }
 
 /** Fora do Windows, ou se a leitura falhar, não dá para afirmar nada. */
-export async function readFirewall(exe = process.execPath): Promise<FirewallState> {
-  if (process.platform !== 'win32') return 'unknown'
+export async function readFirewall(exe = process.execPath): Promise<FirewallInfo> {
+  if (process.platform !== 'win32') return { state: 'unknown', other: '' }
   try {
-    return judge(JSON.parse(await run(readScript(exe), 15_000)) as FirewallSnapshot)
+    const snapshot = JSON.parse(await run(readScript(exe), 15_000)) as FirewallSnapshot
+    const other = String(snapshot.others?.[0] ?? '')
+      .replace(/\p{Cc}/gu, '')
+      .slice(0, 60)
+    return { state: judge(snapshot), other }
   } catch {
-    return 'unknown'
+    return { state: 'unknown', other: '' }
   }
 }
 
