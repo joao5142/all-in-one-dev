@@ -1,4 +1,4 @@
-import { parseTaskInput, type DayPart, type Task, type TaskPlan } from '@/features/focus'
+import { formatMinutes, parseTaskInput, type DayPart, type Task, type TaskPlan } from '@/features/focus'
 import { addDays, weekdayOf } from '@/lib/time'
 
 /** Uma frente de trabalho (cliente, produto, a própria empresa), com o que ela entrega em cada semana. */
@@ -103,6 +103,15 @@ export const capacityOf = (day: string, c: Capacity): number => c.days[day] ?? (
 // ---------------------------------------------------------------- tarefas
 
 export const totalMinutes = (tasks: Task[]): number => tasks.reduce((sum, t) => sum + (t.minutes ?? 0), 0)
+
+/** Quanto ainda cabe no dia, em poucas palavras: "livre", "sobram 2h40", "passou 20min". */
+export function roomText(day: string, tasks: Task[], c: Capacity): string {
+  const items = tasks.filter((t) => t.day === day)
+  const free = capacityOf(day, c) - totalMinutes(items)
+  if (free < 0) return `passou ${formatMinutes(-free)}`
+  if (!capacityOf(day, c)) return 'folga'
+  return items.length ? (free ? `sobram ${formatMinutes(free)}` : 'cheio') : 'livre'
+}
 
 export const partOf = (task: Task): DayPart => task.part ?? 'morning'
 

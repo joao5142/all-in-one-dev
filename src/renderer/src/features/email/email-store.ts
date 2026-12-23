@@ -1,13 +1,13 @@
 import { create } from 'zustand'
-import { EMAIL_PAGE, messageKey, type EmailAccount, type EmailList, type EmailMessage } from '@shared/email'
+import { EMAIL_PAGE, messageKey, type EmailAccount, type EmailHeader, type EmailList, type EmailMessage } from '@shared/email' // prettier-ignore
 import { api } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 
-const EMPTY: EmailList = { messages: [], errors: [], unread: {}, more: false }
+const EMPTY: EmailList = { messages: [], errors: [], unread: {}, more: [] }
 
 interface EmailState {
   accounts: EmailAccount[] | null
-  /** Conta escolhida; `null` mostra todas juntas. */
+  /** Conta escolhida; `null` mostra todas juntas. As outras continuam carregadas, então trocar é na hora. */
   accountId: string | null
   search: string
   list: EmailList
@@ -17,6 +17,8 @@ interface EmailState {
   selected: string | null
   message: EmailMessage | null
   opening: boolean
+  /** Abertas aqui desde que o app abriu: deixam de aparecer como novas (o servidor não é avisado). */
+  opened: ReadonlySet<string>
   error: string | null
   loadAccounts: () => Promise<void>
   choose: (accountId: string | null) => void
@@ -41,6 +43,7 @@ export const useEmail = create<EmailState>()((set, get) => ({
   selected: null,
   message: null,
   opening: false,
+  opened: new Set(),
   error: null,
 
   loadAccounts: async () => {
@@ -50,8 +53,9 @@ export const useEmail = create<EmailState>()((set, get) => ({
     if (!accounts.length) set({ list: EMPTY, selected: null, message: null })
   },
   choose: (accountId) => {
-    set({ accountId, limit: EMAIL_PAGE, list: { ...EMPTY, unread: get().list.unread } })
-    void get().refresh()
+    const elsewhere = accountId !== null && !get().selected?.startsWith(`${accountId}:`)
+    if (elsewhere) openRequest++ // o que estava abrindo é de outra conta
+    set({ accountId, ...(elsewhere ? { selected: null, message: null, opening: false, error: null } : {}) })
   },
   setSearch: (search) => {
     set({ search, limit: EMAIL_PAGE })
@@ -65,26 +69,29 @@ export const useEmail = create<EmailState>()((set, get) => ({
     if (!get().accounts?.length) return
     const request = ++listRequest
     set({ loading: true })
-    const { accountId, limit, search } = get()
+    const { limit, search } = get()
     try {
-      const list = await api.email.list({ limit, search, ...(accountId ? { accountId } : {}) })
+      const list = await api.email.list({ limit, search })
       if (request !== listRequest) return
-      set({
-        list: { ...list, unread: { ...get().list.unread, ...list.unread } },
-        updatedAt: Date.now(),
-        loading: false,
-      })
+      set({ list, updatedAt: Date.now(), loading: false })
     } catch (err) {
       if (request === listRequest)
         set({
           loading: false,
-          list: { ...EMPTY, errors: [{ accountId: accountId ?? '', message: errorMessage(err) }] },
+          list: { ...EMPTY, errors: [{ accountId: '', message: errorMessage(err) }] },
         })
     }
   },
   open: async (accountId, uid) => {
     const request = ++openRequest
-    set({ selected: messageKey({ accountId, uid }), message: null, opening: true, error: null })
+    const key = messageKey({ accountId, uid })
+    set({
+      selected: key,
+      message: null,
+      opening: true,
+      error: null,
+      opened: new Set(get().opened).add(key),
+    })
     try {
       const message = await api.email.read(accountId, uid)
       if (request === openRequest) set({ message, opening: false })
@@ -94,16 +101,5 @@ export const useEmail = create<EmailState>()((set, get) => ({
   },
 }))
 
-const TONES = [
-  'var(--accent)',
-  'var(--hue-notes)',
-  'var(--hue-proposals)',
-  'var(--hue-http)',
-  'var(--hue-sql)',
-]
-
-/** Cor da conta: a mesma em toda a tela, pela ordem em que ela foi adicionada. */
-export function accountTone(accounts: EmailAccount[] | null, id: string): string {
-  const index = Math.max(0, accounts?.findIndex((a) => a.id === id) ?? 0)
-  return `rgb(${TONES[index % TONES.length]})`
-}
+export const isNew = (m: EmailHeader, opened: ReadonlySet<string>): boolean =>
+  !m.seen && !opened.has(messageKey(m))

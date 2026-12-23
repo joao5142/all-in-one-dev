@@ -8,6 +8,7 @@ import { api } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { errorMessage } from '@/lib/errors'
 import { toast } from '@/lib/toast'
+import { useEmailPrefs } from './email-prefs'
 
 const INPUT =
   'h-9 w-full min-w-0 rounded-lg border border-line bg-bg px-3 text-[13px] text-ink placeholder:text-ink-faint'
@@ -86,6 +87,7 @@ export function AccountDialog({
     if (!ok) return
     try {
       await api.email.remove(account.id)
+      useEmailPrefs.getState().forget(account.id)
       onSaved()
     } catch (err) {
       toast.error(errorMessage(err))

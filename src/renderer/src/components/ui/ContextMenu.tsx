@@ -53,7 +53,8 @@ export function ContextMenuHost() {
             )}
           >
             <span className="flex w-4 justify-center text-ink-muted">{item.icon}</span>
-            {item.label}
+            <span className="flex-1">{item.label}</span>
+            {item.hint && <span className="pl-6 text-xs text-ink-muted">{item.hint}</span>}
           </button>
         ),
       )}

@@ -22,6 +22,8 @@ export interface TaskPlan {
   weekly?: number
   /** Já virou lançamento nas Horas. */
   logged?: boolean
+  /** Mensagem de onde a tarefa veio, para voltar a ela. */
+  mail?: { accountId: string; uid: number }
 }
 
 export interface Task extends TaskPlan {

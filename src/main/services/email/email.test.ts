@@ -5,6 +5,7 @@ import path from 'node:path'
 import tls from 'node:tls'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { KvStore } from '../kv-store'
+import { isAutomatic, snippetOf } from '../../../shared/email'
 import { EmailAccounts } from './email-accounts'
 import { EmailService } from './email-service'
 
@@ -78,11 +79,20 @@ async function fakeImap(dir: string) {
         } else if (upper.startsWith('UID SEARCH')) {
           socket.write('* SEARCH 7\r\n')
           done()
+        } else if (/BODY\.PEEK\[1\]</.test(upper)) {
+          const start =
+            '<style>p{color:red}</style><p>Oi Jo&atilde;o, &#231;&amp;lt; <b>tudo certo</b>&nbsp;por aqui?</p><img src="https'
+          socket.write(`* 1 FETCH (UID 7 BODY[1]<0> {${start.length}}\r\n${start})\r\n`)
+          done()
         } else if (/FETCH/.test(upper)) {
+          const headers = 'Precedence: bulk\r\n\r\n'
+          const system = /HEADER\.FIELDS/.test(upper)
+            ? ` BODY[HEADER.FIELDS (LIST-UNSUBSCRIBE LIST-ID AUTO-SUBMITTED PRECEDENCE)] {${headers.length}}\r\n${headers}`
+            : ''
           const source = /BODY(\.PEEK)?\[\]/.test(upper)
             ? ` BODY[] {${Buffer.byteLength(RAW)}}\r\n${RAW}`
             : ` RFC822.SIZE ${Buffer.byteLength(RAW)} INTERNALDATE "22-Dec-2026 10:21:00 -0300" ENVELOPE ("Tue, 22 Dec 2026 10:21:00 -0300" "Assunto" (("Marina Lopes" NIL "marina" "cliente.com")) NIL NIL NIL NIL NIL NIL "<1@x>") BODYSTRUCTURE (("TEXT" "HTML" NIL NIL NIL "7BIT" 10 1 NIL NIL NIL)("APPLICATION" "PDF" NIL NIL NIL "BASE64" 20 NIL ("ATTACHMENT" ("FILENAME" "contrato.pdf")) NIL) "MIXED" ("BOUNDARY" "B") NIL NIL)`
-          socket.write(`* 1 FETCH (UID 7 FLAGS ()${source})\r\n`)
+          socket.write(`* 1 FETCH (UID 7 FLAGS ()${system}${source})\r\n`)
           done()
         } else if (upper.startsWith('LOGOUT')) {
           socket.write('* BYE tchau\r\n')
@@ -142,7 +152,18 @@ describe('e-mail por IMAP', () => {
       from: { name: 'Marina Lopes', address: 'marina@cliente.com' },
       seen: false,
       attachments: true,
+      automatic: true,
+      snippet: 'Oi João, ç&lt; tudo certo por aqui?',
     })
+    // O trecho não é baixado de novo na próxima atualização.
+    const pieces = () => imap.commands.filter((c) => /PEEK\[1\]</i.test(c)).length
+    expect(pieces()).toBe(1)
+    await service.list({})
+    expect(pieces()).toBe(1)
+
+    expect(await service.history(account.id, 'marina@cliente.com')).toHaveLength(1)
+    expect(await service.history(account.id, 'arina@cliente.com')).toEqual([])
+    expect(await service.history(account.id, 'x"\r\nA1 DELETE INBOX')).toEqual([])
 
     const m = await service.read(account.id, 7)
     expect(m.subject).toBe('Aprovação da proposta')
@@ -203,5 +224,29 @@ describe('e-mail por IMAP', () => {
     await expect(
       accounts.save({ ...input(), email: 'c@x.com', host: 'outlook.office365.com', port: 993 }),
     ).rejects.toThrow(/Microsoft/)
+  })
+})
+
+describe('pessoa ou aviso', () => {
+  it('reconhece sistemas pelo endereço e pelos cabeçalhos', () => {
+    for (const a of ['noreply@x.com', 'no-reply+1@x.com', 'nao-responda@x.com', 'notifications@github.com'])
+      expect(isAutomatic(a, '')).toBe(true)
+    for (const a of [
+      'marina@cliente.com',
+      'noronha@x.com',
+      'alberto@x.com',
+      'avisoes@x.com',
+      'suporte@x.com',
+    ])
+      expect(isAutomatic(a, 'X-Outro: List-Id: y\r\n')).toBe(false)
+    expect(isAutomatic('ana@loja.com', 'List-Unsubscribe: <https://x>\r\n')).toBe(true)
+    expect(isAutomatic('ana@loja.com', 'Auto-Submitted: auto-generated\r\n')).toBe(true)
+    expect(isAutomatic('ana@loja.com', 'Auto-Submitted: no\r\n')).toBe(false)
+  })
+
+  it('o trecho tira links, citações e caracteres invisíveis', () => {
+    expect(snippetOf('Oi\u200b,\r\n\r\n  veja https://x.com/a?b=1 aqui\n> texto antigo\n')).toBe(
+      'Oi , veja aqui',
+    )
   })
 })

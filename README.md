@@ -25,7 +25,7 @@ Cada tela aparece nos dois temas: primeiro o escuro (Grafite), logo abaixo o cla
 | **Notas**      | `Ctrl+4` | Notas em Markdown, texto ou código, com pastas, tags, busca e prévia                     |
 | **Wiki**       | `Ctrl+8` | Cofres do Obsidian: `[[links]]`, imagens, Mermaid, índice e "Citada em"                  |
 | **Docs**       | `Ctrl+9` | Documentos técnicos com modelo (ADR, RFC, postmortem, runbook…) e PDF                    |
-| **E-mail**     | menu     | Todas as contas (Gmail e IMAP) numa caixa só, para ler, buscar e baixar anexos           |
+| **E-mail**     | menu     | Todas as contas (Gmail e IMAP): pessoas primeiro, avisos à parte, com ligação ao Plano   |
 | **Foco**       | `Ctrl+5` | Pomodoro, foco em tela cheia, tarefas e sequência de dias                                |
 | **Propostas**  | menu     | Orçamentos por hora, valor fixo ou etapa, com PDF e situação                             |
 | **Projetos**   | menu     | Estado do git de todos os repositórios e comandos em um clique                           |

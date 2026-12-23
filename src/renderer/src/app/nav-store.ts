@@ -22,6 +22,13 @@ export interface Transfer {
   nonce: number
 }
 
+/** Pedido para abrir uma mensagem na ferramenta E-mail (ex.: a atividade que nasceu dela). */
+export interface MailRequest {
+  accountId: string
+  uid: number
+  nonce: number
+}
+
 export interface RecentItem {
   area: LibraryArea
   path: string
@@ -33,12 +40,14 @@ interface NavState {
   paletteOpen: boolean
   openRequest: OpenRequest | null
   transfer: Transfer | null
+  mail: MailRequest | null
   recents: RecentItem[]
   go: (tool: ToolId) => void
   setPalette: (open: boolean) => void
   openFile: (area: LibraryArea, path: string) => void
   send: (transfer: Omit<Transfer, 'nonce'>) => void
   consumeTransfer: () => void
+  openMail: (accountId: string, uid: number) => void
   touchRecent: (area: LibraryArea, path: string) => void
   renameRecent: (area: LibraryArea, from: string, to: string) => void
 }
@@ -61,6 +70,7 @@ export const useNav = create<NavState>()(
       paletteOpen: false,
       openRequest: null,
       transfer: null,
+      mail: null,
       recents: [],
       go: (tool) => set({ tool, paletteOpen: false }),
       setPalette: (open) => set({ paletteOpen: open }),
@@ -68,6 +78,8 @@ export const useNav = create<NavState>()(
         set({ tool: AREA_TOOL[area], paletteOpen: false, openRequest: { area, path, nonce: Date.now() } }),
       send: (transfer) => set({ tool: transfer.to, transfer: { ...transfer, nonce: Date.now() } }),
       consumeTransfer: () => set({ transfer: null }),
+      openMail: (accountId, uid) =>
+        set({ tool: 'email', paletteOpen: false, mail: { accountId, uid, nonce: Date.now() } }),
       touchRecent: (area, path) => {
         const rest = get().recents.filter((r) => !(r.area === area && r.path === path))
         set({ recents: [{ area, path, openedAt: Date.now() }, ...rest].slice(0, 12) })

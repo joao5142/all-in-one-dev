@@ -39,6 +39,18 @@ export interface EmailHeader {
   date: string
   seen: boolean
   attachments: boolean
+  /** Mandada por um sistema (boletim, recibo, aviso), e não escrita por uma pessoa. */
+  automatic: boolean
+  /** Começo do texto, numa linha. Vazio se não deu para ler. */
+  snippet: string
+}
+
+/** Uma mensagem anterior da mesma pessoa. */
+export interface EmailPast {
+  uid: number
+  subject: string
+  /** ISO 8601. */
+  date: string
 }
 
 export interface EmailList {
@@ -47,8 +59,8 @@ export interface EmailList {
   errors: Array<{ accountId: string; message: string }>
   /** Não lidas por conta, na caixa de entrada inteira. */
   unread: Record<string, number>
-  /** Há mensagens mais antigas em alguma conta. */
-  more: boolean
+  /** Contas com mensagens mais antigas que as da lista. */
+  more: string[]
 }
 
 export interface EmailAttachment {
@@ -128,6 +140,30 @@ export function normalizeAccount(raw: unknown): Omit<EmailAccount, 'hasPassword'
           .slice(0, max)
       : ''
   return { id: r.id, provider, email, label: line(r.label, 60), host, port, user: line(r.user, 200) }
+}
+
+const ROBOT =
+  /^(no-?_?reply|do-?not-?reply|n[aã]o-?_?respond[ae]r?|mailer-daemon|postmaster|bounces?|notifica(tions?|[cç][oõ]es)|notify|newsletters?|alerts?|alertas?|avisos?|updates?|marketing|promo(tions|[cç][oõ]es)?)([+._-]|$)/i
+
+/** Um sistema mandou? Pelo endereço e pelos cabeçalhos que os sistemas de envio põem. */
+export function isAutomatic(address: string, headers: string): boolean {
+  if (ROBOT.test(address.split('@')[0] ?? '')) return true
+  return (
+    /^list-(unsubscribe|id):/im.test(headers) ||
+    /^auto-submitted:(?!\s*no\b)/im.test(headers) ||
+    /^precedence:\s*(bulk|list|junk)/im.test(headers)
+  )
+}
+
+/** Primeira linha útil do texto, sem espaços repetidos nem caracteres invisíveis. */
+export function snippetOf(text: string): string {
+  return text
+    .replace(/^\s*>.*$/gm, ' ')
+    .replace(/https?:\/\/\S+/g, ' ')
+    .replace(/[\p{Cc}\p{Cf}\u034f\ufffd]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 160)
 }
 
 /** Chave de uma mensagem na lista (o uid só é único dentro da conta). */

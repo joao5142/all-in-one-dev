@@ -54,6 +54,7 @@ export function registerEmailIpc({ getWindow, ctx }: Deps): void {
     service.list(options && typeof options === 'object' ? options : {}),
   )
   ipcMain.handle(IPC.emailRead, (_e, accountId, uid) => service.read(accountId, uid))
+  ipcMain.handle(IPC.emailHistory, (_e, accountId, address) => service.history(accountId, address))
   ipcMain.handle(IPC.emailSaveAttachment, async (_e, accountId, uid, index) => {
     const { name, data } = await service.attachment(accountId, uid, index)
     const options = { title: 'Salvar anexo', defaultPath: path.join(app.getPath('downloads'), name) }

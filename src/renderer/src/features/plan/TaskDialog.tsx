@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ListTodo } from 'lucide-react'
+import { ListTodo, Mail } from 'lucide-react'
 import { parseDuration } from '@shared/hours'
 import { formatMinutes, useTasks, type DayPart, type Task } from '@/features/focus'
 import { Button } from '@/components/ui/Button'
@@ -9,7 +9,7 @@ import { weekdayOf } from '@/lib/time'
 import { Field, INPUT } from './Field'
 import { PARTS, partOf } from './plan-logic'
 import { usePlan } from './plan-store'
-import { removeTask } from './task-menu'
+import { openTaskMail, removeTask } from './task-menu'
 
 export function TaskDialog({ task, onClose }: { task: Task; onClose: () => void }) {
   const fronts = usePlan((s) => s.fronts).filter((f) => !f.archived || f.id === task.front)
@@ -122,6 +122,13 @@ export function TaskDialog({ task, onClose }: { task: Task; onClose: () => void 
           />
           Repetir toda semana neste dia
         </label>
+        {task.mail && (
+          <div>
+            <Button size="sm" icon={<Mail size={13} />} onClick={() => openTaskMail(task)}>
+              Abrir o e-mail
+            </Button>
+          </div>
+        )}
         {error && (
           <p role="alert" className="text-[13px] text-danger">
             {error}

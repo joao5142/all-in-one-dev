@@ -8,6 +8,10 @@ import {
   type EmailHeader,
   type EmailList,
   type EmailMessage,
+  type EmailPast,
+  isAutomatic,
+  isEmailAddress,
+  snippetOf,
 } from '../../../shared/email'
 import { safeFileName } from '../../../shared/transfer'
 import type { EmailAccounts } from './email-accounts'
@@ -17,6 +21,12 @@ const IDLE_MS = 90_000
 const MAX_MESSAGE = 40 * 1024 * 1024
 const MAX_INLINE_IMAGE = 3 * 1024 * 1024
 const MAX_LIST = 500
+const MAX_PAST = 6
+/** Quanto baixar de cada mensagem para o trecho: o HTML gasta mais antes de chegar no texto. */
+const SNIPPET_TEXT = 2 * 1024
+const SNIPPET_HTML = 12 * 1024
+const MAX_SNIPPETS = 3000
+const SYSTEM_HEADERS = ['List-Unsubscribe', 'List-Id', 'Auto-Submitted', 'Precedence']
 
 type Server = Pick<EmailAccount, 'host' | 'port' | 'user' | 'email'>
 
@@ -68,6 +78,53 @@ function hasAttachment(node: MessageStructureObject | undefined): boolean {
   return (node.childNodes ?? []).some(hasAttachment)
 }
 
+/** A parte com o texto da mensagem: a de texto puro, ou o HTML se só houver ele. */
+function textPart(node: MessageStructureObject | undefined): MessageStructureObject | null {
+  const all: MessageStructureObject[] = []
+  const walk = (n: MessageStructureObject | undefined): void => {
+    if (!n || n.disposition === 'attachment') return
+    if (/^text\/(plain|html)$/i.test(n.type)) all.push(n)
+    n.childNodes?.forEach(walk)
+  }
+  walk(node)
+  return all.find((n) => /plain$/i.test(n.type)) ?? all[0] ?? null
+}
+
+const ACCENTS: Record<string, string> = {
+  acute: '\u0301', grave: '\u0300', circ: '\u0302', tilde: '\u0303', uml: '\u0308', cedil: '\u0327',
+} // prettier-ignore
+const SYMBOLS: Record<string, string> = {
+  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', shy: '', zwnj: '', zwj: '', ndash: '–', mdash: '—',
+  hellip: '…', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', bull: '•', middot: '·', ordm: 'º', ordf: 'ª', copy: '©', reg: '®',
+} // prettier-ignore
+
+/** Entidades do HTML, numa passada só. O resultado é mostrado sempre como texto. */
+function decodeEntities(text: string): string {
+  return text.replace(/&(#x?[\da-f]{1,6}|[a-z]{2,8});/gi, (whole, name: string) => {
+    if (name.startsWith('#')) {
+      const code = /^#x/i.test(name) ? parseInt(name.slice(2), 16) : Number(name.slice(1))
+      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : ''
+    }
+    const accent = /^([a-z])(acute|grave|circ|tilde|uml|cedil)$/i.exec(name)
+    if (accent) return `${accent[1]}${ACCENTS[accent[2]!.toLowerCase()]}`.normalize('NFC')
+    return SYMBOLS[name.toLowerCase()] ?? whole
+  })
+}
+
+/** Texto do começo de uma parte. O pedaço pode terminar no meio de uma tag ou de um caractere. */
+async function readSnippet(part: MessageStructureObject, data: Buffer): Promise<string> {
+  const safe = (v: string | undefined, fallback: string): string =>
+    v && /^[\w.:-]{1,40}$/.test(v) ? v : fallback
+  const head = `Content-Type: ${part.type}; charset=${safe(part.parameters?.charset, 'utf-8')}\r\nContent-Transfer-Encoding: ${safe(part.encoding, '8bit')}\r\n\r\n`
+  const email = await PostalMime.parse(Buffer.concat([Buffer.from(head), data]))
+  if (!email.html) return snippetOf(email.text ?? '')
+  const html = email.html
+    .replace(/<!--[\s\S]*?(-->|$)/g, ' ')
+    .replace(/<(style|script|head|title)\b[\s\S]*?(<\/\1\s*>|$)/gi, ' ')
+    .replace(/<[^>]*(>|$)/g, ' ')
+  return snippetOf(decodeEntities(html))
+}
+
 const person = (a: { name?: string; address?: string } | undefined): { name: string; address: string } => ({
   name: (a?.name ?? '').trim().slice(0, 200),
   address: (a?.address ?? '').slice(0, 320),
@@ -88,6 +145,8 @@ const people = (list: Address[] | undefined): string[] =>
 export class EmailService {
   private readonly clients = new Map<string, { client: Promise<ImapFlow>; timer: NodeJS.Timeout | null }>()
   private opened: { key: string; email: Email } | null = null
+  /** Trechos já lidos, para não baixar de novo a cada atualização. */
+  private readonly snippets = new Map<string, string>()
 
   constructor(
     private readonly accounts: EmailAccounts,
@@ -181,17 +240,53 @@ export class EmailService {
     return count
   }
 
+  /** O começo de cada mensagem nova na lista, juntando as que têm o texto na mesma parte. */
+  private async loadSnippets(
+    client: ImapFlow,
+    accountId: string,
+    found: FetchMessageObject[],
+  ): Promise<void> {
+    const groups = new Map<string, { key: string; maxLength: number; items: FetchMessageObject[] }>()
+    for (const m of found) {
+      if (this.snippets.has(`${accountId}:${m.uid}`)) continue
+      const part = textPart(m.bodyStructure)
+      if (!part) continue
+      const key = part.part ?? '1'
+      const maxLength = /html$/i.test(part.type) ? SNIPPET_HTML : SNIPPET_TEXT
+      const group = groups.get(`${key} ${maxLength}`) ?? { key, maxLength, items: [] }
+      group.items.push(m)
+      groups.set(`${key} ${maxLength}`, group)
+    }
+    if (this.snippets.size > MAX_SNIPPETS) this.snippets.clear()
+    for (const { key, maxLength, items } of groups.values()) {
+      const parts = await client.fetchAll(
+        items.map((m) => m.uid),
+        { uid: true, bodyParts: [{ key, start: 0, maxLength }] },
+        { uid: true },
+      )
+      for (const m of parts) {
+        const data = m.bodyParts?.values().next().value
+        const part = textPart(items.find((i) => i.uid === m.uid)?.bodyStructure)
+        if (data && part)
+          this.snippets.set(`${accountId}:${m.uid}`, await readSnippet(part, data).catch(() => ''))
+      }
+    }
+  }
+
   private header(accountId: string, m: FetchMessageObject): EmailHeader {
+    const from = person(m.envelope?.from?.[0])
     const when = m.internalDate ?? m.envelope?.date
     const date = when ? new Date(when) : new Date(0)
     return {
       accountId,
       uid: m.uid,
-      from: person(m.envelope?.from?.[0]),
+      from,
       subject: (m.envelope?.subject ?? '').trim().slice(0, 500),
       date: Number.isNaN(date.getTime()) ? new Date(0).toISOString() : date.toISOString(),
       seen: m.flags?.has('\\Seen') ?? false,
       attachments: hasAttachment(m.bodyStructure),
+      automatic: isAutomatic(from.address, m.headers?.toString('latin1') ?? ''),
+      snippet: this.snippets.get(`${accountId}:${m.uid}`) ?? '',
     }
   }
 
@@ -202,7 +297,14 @@ export class EmailService {
   ): Promise<{ messages: EmailHeader[]; unread: number; more: boolean }> {
     return this.use(account, async (client) => {
       await client.noop() // o servidor conta as novidades desde a última vez
-      const query = { uid: true, flags: true, envelope: true, internalDate: true, bodyStructure: true }
+      const query = {
+        uid: true,
+        flags: true,
+        envelope: true,
+        internalDate: true,
+        bodyStructure: true,
+        headers: SYSTEM_HEADERS,
+      }
       const total = client.mailbox ? client.mailbox.exists : 0
       const unseen = total ? await client.search({ seen: false }, { uid: true }) : []
       const unread = Array.isArray(unseen) ? unseen.length : 0
@@ -224,12 +326,14 @@ export class EmailService {
         more = first > 1
         found = await client.fetchAll(`${first}:*`, query)
       }
+      // O trecho é um extra: se o servidor não souber mandar um pedaço, a lista aparece sem ele.
+      if (client.usable) await this.loadSnippets(client, account.id, found).catch(() => undefined)
       return { messages: found.map((m) => this.header(account.id, m)), unread, more }
     })
   }
 
   /** As mais novas de cada conta, juntas. Uma conta com problema não esconde as outras. */
-  async list(options: { accountId?: unknown; limit?: unknown; search?: unknown }): Promise<EmailList> {
+  async list(options: { limit?: unknown; search?: unknown }): Promise<EmailList> {
     const limit = Math.min(MAX_LIST, Math.max(1, Math.floor(Number(options.limit) || EMAIL_PAGE)))
     const search =
       typeof options.search === 'string'
@@ -238,16 +342,15 @@ export class EmailService {
             .trim()
             .slice(0, 200)
         : ''
-    const all = await this.accounts.list()
-    const chosen = typeof options.accountId === 'string' ? all.filter((a) => a.id === options.accountId) : all
-    const result: EmailList = { messages: [], errors: [], unread: {}, more: false }
+    const chosen = await this.accounts.list()
+    const result: EmailList = { messages: [], errors: [], unread: {}, more: [] }
     await Promise.all(
       chosen.map(async (account) => {
         try {
           const r = await this.inbox(account, limit, search)
           result.messages.push(...r.messages)
           result.unread[account.id] = r.unread
-          result.more ||= r.more
+          if (r.more) result.more.push(account.id)
         } catch (error) {
           result.errors.push({
             accountId: account.id,
@@ -258,6 +361,30 @@ export class EmailService {
     )
     result.messages.sort((a, b) => b.date.localeCompare(a.date))
     return result
+  }
+
+  async history(accountId: unknown, address: unknown): Promise<EmailPast[]> {
+    if (typeof address !== 'string' || !isEmailAddress(address)) return []
+    const account = await this.accounts.get(accountId)
+    return this.use(account, async (client) => {
+      const hits = await client.search({ from: address }, { uid: true })
+      const uids = (Array.isArray(hits) ? hits : []).sort((a, b) => a - b).slice(-MAX_PAST * 2)
+      if (!uids.length) return []
+      const found = await client.fetchAll(
+        uids,
+        { uid: true, envelope: true, internalDate: true },
+        { uid: true },
+      )
+      return (
+        found
+          .map((m) => this.header(account.id, m))
+          // O servidor procura por pedaço do endereço; aqui só vale o endereço inteiro.
+          .filter((m) => m.from.address.toLowerCase() === address.toLowerCase())
+          .sort((a, b) => b.date.localeCompare(a.date))
+          .slice(0, MAX_PAST)
+          .map(({ uid, subject, date }) => ({ uid, subject, date }))
+      )
+    })
   }
 
   private async load(
@@ -341,10 +468,12 @@ export class EmailService {
   forget(accountId: string): void {
     this.drop(accountId)
     if (this.opened?.key.startsWith(`${accountId}:`)) this.opened = null
+    for (const key of this.snippets.keys()) if (key.startsWith(`${accountId}:`)) this.snippets.delete(key)
   }
 
   close(): void {
     for (const id of [...this.clients.keys()]) this.drop(id)
     this.opened = null
+    this.snippets.clear()
   }
 }

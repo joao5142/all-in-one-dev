@@ -1,16 +1,21 @@
 import { useMemo, useRef, useState } from 'react'
-import { Download, FileText, ImageOff, ListPlus, Loader2, Paperclip, Reply, StickyNote } from 'lucide-react'
-import type { EmailMessage } from '@shared/email'
+import { CalendarDays, Download, FileText, ImageOff, Inbox, ListTodo, Loader2, NotebookPen, Reply } from 'lucide-react' // prettier-ignore
+import type { EmailAccount, EmailMessage } from '@shared/email'
 import { formatBytes } from '@shared/transfer'
 import { useTasks } from '@/features/focus'
+import { roomText, usePlan } from '@/features/plan'
 import { useNav } from '@/app/nav-store'
 import { Button } from '@/components/ui/Button'
+import { useContextMenu, type MenuEntry } from '@/components/ui/context-menu'
 import { confirm } from '@/components/ui/dialogs'
 import { api } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { addDays, localDay, weekdayOf } from '@/lib/time'
 import { toast } from '@/lib/toast'
+import { AccountMark } from './AccountMark'
 import { cleanEmailHtml, emailDocument, misleadingLink } from './email-html'
 import { fullDate } from './email-dates'
+import { senderName } from './email-logic'
 
 async function openLink(href: string, text: string): Promise<void> {
   if (/^http:/i.test(href)) {
@@ -27,6 +32,25 @@ async function openLink(href: string, text: string): Promise<void> {
   if (ok) window.open(href)
 }
 
+const weekday = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', timeZone: 'UTC' })
+
+/** Dias oferecidos para a atividade: hoje, amanhã e a próxima segunda. */
+function dayChoices(today: string): Array<{ day: string; label: string; where: string }> {
+  const tomorrow = addDays(today, 1)
+  const monday = addDays(today, (8 - weekdayOf(today)) % 7 || 7)
+  return [
+    { day: today, label: 'Hoje', where: 'hoje' },
+    {
+      day: tomorrow,
+      label: `Amanhã, ${weekday.format(new Date(tomorrow)).replace('-feira', '')}`,
+      where: 'amanhã',
+    },
+    ...(monday === tomorrow
+      ? []
+      : [{ day: monday, label: `Segunda, ${Number(monday.slice(8))}`, where: 'segunda' }]),
+  ]
+}
+
 /** Texto da mensagem para uma nota ou tarefa. */
 function plainText(message: EmailMessage): string {
   if (message.text.trim()) return message.text.trim()
@@ -39,10 +63,18 @@ function plainText(message: EmailMessage): string {
     .trim()
 }
 
-export function MessageView({ message }: { message: EmailMessage }) {
+export function MessageView({
+  message,
+  account,
+  notice,
+}: {
+  message: EmailMessage
+  account: EmailAccount | undefined
+  notice: boolean
+}) {
   const [saving, setSaving] = useState<number | null>(null)
   const clean = useMemo(() => (message.html ? cleanEmailHtml(message.html) : null), [message.html])
-  const sender = message.from.name || message.from.address || 'Remetente desconhecido'
+  const sender = senderName(message.from)
   const subject = message.subject || '(sem assunto)'
 
   const saveAttachment = async (index: number) => {
@@ -56,9 +88,37 @@ export function MessageView({ message }: { message: EmailMessage }) {
     setSaving(null)
   }
 
-  const createTask = () => {
-    useTasks.getState().add(`Responder ${sender}: ${subject}`.slice(0, 200))
-    toast.success('Tarefa criada no Foco')
+  const createTask = (day: string | undefined, where: string) => {
+    const text = `${notice ? '' : 'Responder '}${sender}: ${subject}`.slice(0, 200)
+    const id = useTasks
+      .getState()
+      .add(text, undefined, undefined, { day, mail: { accountId: message.accountId, uid: message.uid } })
+    if (!id) return
+    // Entra no fim da lista do dia, como as criadas no Plano.
+    useTasks.getState().move(id, null)
+    toast.action(where, 'Desfazer', () => useTasks.getState().remove(id))
+  }
+
+  const pickDay = (from: HTMLElement) => {
+    const { tasks } = useTasks.getState()
+    const { capacity } = usePlan.getState()
+    const items: MenuEntry[] = dayChoices(localDay()).map(({ day, label, where }) => ({
+      label,
+      icon: <CalendarDays size={14} />,
+      hint: roomText(day, tasks, capacity),
+      onSelect: () => createTask(day, `Entrou no Plano de ${where}`),
+    }))
+    const r = from.getBoundingClientRect()
+    useContextMenu.getState().show(r.left, r.bottom + 6, [
+      ...items,
+      'separator',
+      {
+        label: 'Sem dia ainda',
+        icon: <Inbox size={14} />,
+        hint: 'para encaixar',
+        onSelect: () => createTask(undefined, 'Guardada no Plano, em Para encaixar'),
+      },
+    ])
   }
 
   const saveNote = async () => {
@@ -83,58 +143,81 @@ export function MessageView({ message }: { message: EmailMessage }) {
     window.open(`mailto:${encodeURIComponent(message.from.address)}?subject=${encodeURIComponent(re)}`)
   }
 
+  const everyone = [...message.to, ...message.cc]
+  const recipients = `${everyone.slice(0, 3).join(', ')}${everyone.length > 3 ? ` e mais ${everyone.length - 3}` : ''}`
   return (
-    <article className="flex h-full min-w-0 flex-col" aria-label={subject}>
-      <div className="flex flex-none flex-col gap-3 border-b border-line px-6 py-4">
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" icon={<ListPlus size={13} />} onClick={createTask}>
-            Criar tarefa
-          </Button>
-          <Button size="sm" icon={<StickyNote size={13} />} onClick={() => void saveNote()}>
-            Salvar em Notas
-          </Button>
-          <span className="flex-1" />
-          {message.from.address && (
-            <Button size="sm" variant="ghost" icon={<Reply size={13} />} onClick={reply}>
-              Responder no seu app de e-mail
-            </Button>
-          )}
-        </div>
-        <h2 className="text-lg font-semibold leading-snug [overflow-wrap:anywhere]">{subject}</h2>
-        <div className="flex items-start gap-3">
-          <span
-            aria-hidden="true"
-            className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-hue/15 text-[13px] font-semibold text-hue"
+    <article className="flex h-full min-w-0 flex-col gap-4 px-6 pb-6 pt-5" aria-label={subject}>
+      <div className="flex flex-none flex-wrap gap-2">
+        <Button
+          variant="primary"
+          icon={<ListTodo size={14} />}
+          aria-haspopup="menu"
+          onClick={(e) => pickDay(e.currentTarget)}
+        >
+          Virar atividade
+        </Button>
+        <Button icon={<NotebookPen size={14} />} onClick={() => void saveNote()}>
+          Salvar em Notas
+        </Button>
+        <span className="flex-1" />
+        {message.from.address && !notice && (
+          <Button
+            variant="ghost"
+            icon={<Reply size={14} />}
+            title="Abre no seu app de e-mail"
+            onClick={reply}
           >
-            {sender.slice(0, 1).toUpperCase()}
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-[13px] font-semibold">{sender}</div>
-            <div className="truncate text-xs text-ink-muted" title={message.from.address}>
-              {message.from.address}
-            </div>
-            {message.to.length > 0 && (
-              <div
-                className="truncate text-xs text-ink-muted"
-                title={[...message.to, ...message.cc].join(', ')}
-              >
-                para {[...message.to, ...message.cc].join(', ')}
-              </div>
-            )}
+            Responder
+          </Button>
+        )}
+      </div>
+      {/* O HTML dos e-mails é feito para fundo branco: a folha inteira fica clara junto com ele. */}
+      <div
+        data-theme={clean ? 'papel' : undefined}
+        className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] border border-line bg-surface-1 text-ink shadow-xs"
+      >
+        <header className="flex flex-none flex-col gap-3 px-10 pb-5 pt-8">
+          <h2 className="select-text text-[22px] font-semibold leading-tight [overflow-wrap:anywhere]">
+            {subject}
+          </h2>
+          <div className="flex items-start gap-2 text-[13px] text-ink-muted">
+            {account && <AccountMark account={account} size="sm" />}
+            <span className="min-w-0 select-text [overflow-wrap:anywhere]">
+              <span className="text-ink">{sender}</span>
+              {message.from.name && ` (${message.from.address})`}
+              <span className="block text-xs">
+                {account && `Chegou em ${account.label || account.email} · `}
+                <span className="whitespace-nowrap">{fullDate(message.date)}</span>
+              </span>
+              {everyone.length > 1 && (
+                <span className="block text-xs" title={everyone.join(', ')}>
+                  Para {recipients}
+                </span>
+              )}
+            </span>
           </div>
-          <span className="flex-none text-xs text-ink-muted">{fullDate(message.date)}</span>
-        </div>
-        {clean && clean.blocked > 0 && (
-          <p role="note" className="flex items-center gap-2 text-xs text-ink-muted">
-            <ImageOff size={13} className="flex-none" />
-            {clean.blocked === 1
-              ? '1 imagem externa bloqueada. Ela avisaria'
-              : `${clean.blocked} imagens externas bloqueadas. Elas avisariam`}{' '}
-            o remetente de que você abriu.
-          </p>
+          {clean && clean.blocked > 0 && (
+            <p role="note" className="flex items-center gap-2 text-xs text-ink-muted">
+              <ImageOff size={13} className="flex-none" />
+              {clean.blocked === 1
+                ? '1 imagem externa bloqueada. Ela avisaria'
+                : `${clean.blocked} imagens externas bloqueadas. Elas avisariam`}{' '}
+              o remetente de que você abriu.
+            </p>
+          )}
+        </header>
+        {clean ? (
+          <HtmlBody html={clean.html} />
+        ) : (
+          <pre className="min-h-0 flex-1 select-text overflow-y-auto whitespace-pre-wrap px-10 pb-8 font-sans text-[15px] leading-[1.65] [overflow-wrap:anywhere]">
+            {message.text.trim() || 'Mensagem sem texto.'}
+          </pre>
         )}
         {message.attachments.length > 0 && (
-          <ul aria-label="Anexos" className="flex flex-wrap gap-2">
+          <ul
+            aria-label="Anexos"
+            className="flex max-h-[30%] flex-none flex-wrap gap-2 overflow-y-auto border-t border-line px-10 py-4"
+          >
             {message.attachments.map((a) => (
               <li key={a.index}>
                 <button
@@ -142,17 +225,17 @@ export function MessageView({ message }: { message: EmailMessage }) {
                   disabled={saving !== null}
                   onClick={() => void saveAttachment(a.index)}
                   aria-label={`Salvar ${a.name}`}
-                  className="flex max-w-[280px] items-center gap-2.5 rounded-lg border border-line bg-surface-1 px-3 py-2 text-left hover:border-ink-faint disabled:opacity-60"
+                  className="flex h-[52px] max-w-[300px] items-center gap-3 rounded-[10px] border border-line bg-bg px-4 text-left hover:border-ink-faint disabled:opacity-60"
                 >
-                  <FileText size={15} className="flex-none text-hue" />
-                  <span className="min-w-0">
-                    <span className="block truncate text-[13px]">{a.name}</span>
+                  <FileText size={20} className="flex-none text-ink-muted" />
+                  <span className="min-w-0 pr-3">
+                    <span className="block truncate text-[13px] font-medium">{a.name}</span>
                     <span className="block text-xs text-ink-muted">{formatBytes(a.size)}</span>
                   </span>
                   {saving === a.index ? (
-                    <Loader2 size={14} className="flex-none animate-spin" />
+                    <Loader2 size={15} className="flex-none animate-spin" />
                   ) : (
-                    <Download size={14} className="flex-none text-ink-muted" />
+                    <Download size={15} className="flex-none text-ink-muted" />
                   )}
                 </button>
               </li>
@@ -160,13 +243,6 @@ export function MessageView({ message }: { message: EmailMessage }) {
           </ul>
         )}
       </div>
-      {clean ? (
-        <HtmlBody html={clean.html} />
-      ) : (
-        <pre className="min-h-0 flex-1 overflow-y-auto whitespace-pre-wrap px-6 py-5 font-sans text-[13.5px] leading-relaxed [overflow-wrap:anywhere]">
-          {message.text.trim() || 'Mensagem sem texto.'}
-        </pre>
-      )}
     </article>
   )
 }
@@ -202,8 +278,4 @@ function HtmlBody({ html }: { html: string }) {
       className="min-h-0 w-full flex-1 border-0 bg-white"
     />
   )
-}
-
-export function AttachmentMark() {
-  return <Paperclip size={12} aria-label="Com anexo" className="flex-none text-ink-muted" />
 }
