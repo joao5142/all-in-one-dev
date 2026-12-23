@@ -4,10 +4,11 @@ import { messageKey, type EmailAccount, type EmailHeader } from '@shared/email'
 import { Button } from '@/components/ui/Button'
 import { openContextMenu } from '@/components/ui/context-menu'
 import { cn } from '@/lib/cn'
+import { initials } from '@/lib/initials'
 import { toast } from '@/lib/toast'
 import { AccountMark } from './AccountMark'
 import { shortDate } from './email-dates'
-import { byDay, bySender, initials, noticeSummary, senderName, type NoticeSender, type SenderKind } from './email-logic' // prettier-ignore
+import { byDay, bySender, noticeSummary, senderName, type NoticeSender, type SenderKind } from './email-logic' // prettier-ignore
 import { tintStyle } from './account-look'
 import { useEmailPrefs } from './email-prefs'
 import { isNew, useEmail } from './email-store'

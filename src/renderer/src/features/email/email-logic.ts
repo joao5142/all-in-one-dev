@@ -11,17 +11,6 @@ const fold = (text: string): string =>
 export const senderName = (from: EmailHeader['from']): string =>
   from.name || from.address || 'Remetente desconhecido'
 
-export function initials(name: string): string {
-  const words = name.match(/[\p{L}\p{N}]+/gu) ?? []
-  return (
-    words
-      .slice(0, 2)
-      .map((w) => [...w][0])
-      .join('')
-      .toUpperCase() || '?'
-  )
-}
-
 export function isNotice(
   message: Pick<EmailHeader, 'from' | 'automatic'>,
   senders: Record<string, SenderKind>,

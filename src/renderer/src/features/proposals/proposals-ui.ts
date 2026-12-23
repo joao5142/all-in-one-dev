@@ -13,3 +13,18 @@ export const DOT: Record<ProposalState, string> = {
 export const short = (value: number): string => formatMoney(value).replace(/,00$/, '')
 
 export const dateBr = (d: string): string => (d ? d.split('-').reverse().join('/') : '')
+
+export const MONTHS = [
+  'janeiro',
+  'fevereiro',
+  'março',
+  'abril',
+  'maio',
+  'junho',
+  'julho',
+  'agosto',
+  'setembro',
+  'outubro',
+  'novembro',
+  'dezembro',
+]

@@ -100,17 +100,22 @@ const nav = (page, name) =>
   await tool.getByRole('button', { name: 'Todas' }).click()
   await page.waitForTimeout(300)
   await page.screenshot({ path: OUT + '/2b-lista.png' })
+  const column = (page, name) => page.locator('div[data-tool="proposals"]').getByRole('region', { name })
+  ok(
+    'o rascunho pronto vira o próximo passo',
+    /já pode ser enviada/.test(await column(page, 'Próximo passo').innerText()),
+  )
   ok(
     'na lista, o rascunho está pronto para enviar',
     /Rascunhos[\s\S]*Pronta para enviar/.test(await tool.innerText()),
   )
-  await tool.getByRole('button', { name: 'Marcar enviada' }).click()
+  await column(page, 'Rascunhos').getByRole('button', { name: 'Marcar enviada' }).click()
   await page.waitForTimeout(200)
   ok(
     'passa para "esperando resposta"',
     /Esperando resposta[\s\S]*Vence em 30 dias/.test(await tool.innerText()),
   )
-  await tool.getByRole('button', { name: 'Aprovou' }).click()
+  await column(page, 'Esperando resposta').getByRole('button', { name: 'Aprovou' }).click()
   await page.waitForTimeout(300)
   await page.locator('dialog[open] button:has-text("Aprovou")').click()
   await page.waitForTimeout(3500)
@@ -119,6 +124,15 @@ const nav = (page, name) =>
     'aprovada e com cópia do PDF na biblioteca',
     saved.status === 'approved' && fs.existsSync(path.join(root, 'Propostas', saved.approvedPdf)),
     saved.approvedPdf,
+  )
+  const day = (n) => {
+    const d = new Date(Date.now() + n * 864e5)
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  }
+  ok('guardou o dia da aprovação', saved.approvedAt === day(0), saved.approvedAt)
+  ok(
+    'o ano soma o que foi aprovado',
+    /R\$ 38\.400[\s\S]*1 de 1/.test(await column(page, /^Aprovado em/).innerText()),
   )
   await tool.getByRole('button', { name: /^Portal do cooperado/ }).click()
   ok('aprovada trava a edição', await tool.getByLabel('Título', { exact: true }).isDisabled())
@@ -178,66 +192,164 @@ const nav = (page, name) =>
     (await page.locator(T + 'li button:has-text("Acme Rio")').count()) === 2,
   )
 
-  // As outras situações, com datas de verdade, nos dois temas
-  await page.evaluate(async () => {
-    const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10)
-    const step = { id: 's', title: 'Etapa', description: '', hours: 100, amount: null }
-    const base = { billing: 'hourly', hourlyRate: 264, steps: [step], issuedAt: day(-27) }
-    const file = await window.api.proposals.load()
-    await window.api.proposals.save({
-      version: 1,
-      proposals: [
-        ...file.proposals,
-        {
-          ...base,
-          id: 'x1',
-          number: '2026-013',
-          title: 'Aplicativo de vistorias',
-          client: 'Horus',
-          status: 'sent',
-          validUntil: day(3),
-        },
-        {
-          ...base,
-          id: 'x2',
-          number: '2026-012',
-          title: 'Site',
-          client: 'Souza',
-          status: 'sent',
-          validUntil: day(-9),
-        },
-        {
-          ...base,
-          id: 'x3',
-          number: '2026-010',
-          title: '',
-          client: 'Souza',
-          status: 'draft',
-          hourlyRate: 96,
-        },
-      ],
-    })
-  })
+  // Um ano de trabalho, com datas de verdade, nos dois temas
+  const year = Number(day(0).slice(0, 4))
+  await page.evaluate(
+    async ({ day, year }) => {
+      const steps = (...list) =>
+        list.map(([title, amount], i) => ({ id: `s${i}`, title, description: '', hours: 20, amount }))
+      const base = { billing: 'steps', hourlyRate: 0, issuedAt: day[0] }
+      const done = (n, title, client, month, amount, y = year) => ({
+        ...base,
+        id: `ok${n}`,
+        number: `${y}-0${n}`,
+        title,
+        client,
+        status: 'approved',
+        issuedAt: `${y}-${month}-02`,
+        approvedAt: `${y}-${month}-11`,
+        steps: steps(['Entrega', amount]),
+      })
+      const file = await window.api.proposals.load()
+      await window.api.proposals.save({
+        version: 1,
+        proposals: [
+          ...file.proposals,
+          {
+            ...base,
+            id: 'x1',
+            number: '2026-013',
+            title: 'Aplicativo de vistorias',
+            client: 'Horus',
+            contact: 'A/C: Bia (bia@horus.com.br)',
+            status: 'sent',
+            validUntil: day[1],
+            steps: steps(
+              ['Levantamento em campo', 2640],
+              ['Aplicativo sem internet', 14520],
+              ['Painel para o escritório', 9240],
+              ['Treinamento', 1000],
+              ['Publicação', 1000],
+            ),
+          },
+          {
+            ...base,
+            id: 'x2',
+            number: '2026-012',
+            title: 'Site institucional com área do cliente e blog',
+            client: 'Contabilidade Souza',
+            status: 'sent',
+            validUntil: day[2],
+            steps: steps(['Site', 26400]),
+          },
+          {
+            ...base,
+            id: 'x3',
+            number: '2026-010',
+            title: '',
+            client: 'Souza',
+            status: 'draft',
+            steps: steps(['Mapa', 9600]),
+          },
+          // Sem o dia da aprovação: arquivo de uma versão anterior.
+          { ...done('01', 'Catálogo', 'Viva Turismo', '01', 13000), approvedAt: undefined },
+          done('02', 'Relatórios de glosa', 'Cooperativa Acme', '01', 5400),
+          done('99', 'Portal antigo', 'Cooperativa Acme', '06', 22000, year - 1),
+        ],
+      })
+    },
+    { day: [day(-27), day(3), day(-9)], year },
+  )
   await page.reload()
   await page.waitForTimeout(1500)
   const list = page.locator('div[data-tool="proposals"]')
+  const urgent = column(page, 'Precisa de você')
   ok(
-    'a que vence logo é avisada',
+    'a que vence logo vai para o destaque, com a folha',
+    /Horus tem mais 3 dias para responder[\s\S]*Levantamento em campo[\s\S]*Mais 2 etapas[\s\S]*R\$ 28\.400/.test(
+      await urgent.innerText(),
+    ),
+  )
+  ok(
+    'e é avisada na lista',
     await list.getByText('Vence em 3 dias').evaluate((e) => /warn/.test(e.className)),
   )
   ok('diz o que falta no rascunho', (await list.getByText('Falta o título').count()) === 1)
+  const yearCard = column(page, /^Aprovado em/)
+  ok(
+    'o ano: total, aceitas e o que ainda pode entrar',
+    /R\$ 56\.800[\s\S]*3 de 4[\s\S]*R\$ 28\.400/.test(await yearCard.innerText()),
+    (await yearCard.innerText()).replace(/\s+/g, ' ').slice(0, 160),
+  )
+  await page.screenshot({ path: OUT + '/5-lista.png' })
+  // Em janeiro o mês escolhido é o corrente, que também tem a aprovada de hoje.
+  const january = day(0).slice(5, 7) === '01'
+  await yearCard.getByRole('button', { name: /^janeiro: R\$/ }).click()
+  ok(
+    'clicar no mês mostra as aprovadas dele (a antiga conta na emissão)',
+    (await column(page, 'Aprovadas em janeiro').locator('li').count()) === (january ? 3 : 2),
+  )
+  await yearCard.getByRole('button', { name: /^janeiro: R\$/ }).click()
+  await yearCard.getByRole('button', { name: 'Ano anterior' }).click()
+  ok(
+    'dá para ver o ano passado',
+    /Portal antigo/.test(await column(page, `Aprovadas em ${year - 1}`).innerText()) &&
+      /R\$ 22\.000/.test(await yearCard.innerText()),
+  )
+  await yearCard.getByRole('button', { name: 'Ano seguinte' }).click()
+
+  // Cobrar só abre o programa de e-mail, com a mensagem pronta
+  await app.evaluate(({ shell }) => {
+    shell.openExternal = async (url) => void (globalThis.__opened = url)
+  })
+  await urgent.getByRole('button', { name: 'Cobrar por e-mail' }).click()
+  await page.waitForTimeout(300)
+  const mail = new URL((await app.evaluate(() => globalThis.__opened)) ?? 'about:blank')
+  ok(
+    'cobrar abre a mensagem para a pessoa da proposta',
+    mail.protocol === 'mailto:' &&
+      decodeURIComponent(mail.pathname) === 'bia@horus.com.br' &&
+      /Aplicativo de vistorias/.test(mail.searchParams.get('body')),
+    mail.href.slice(0, 90),
+  )
+
+  await list.getByRole('searchbox', { name: 'Buscar propostas' }).fill('acme')
+  ok(
+    'a busca olha todos os anos',
+    /Portal antigo[\s\S]*/.test(await column(page, 'Aprovadas').innerText()) &&
+      (await column(page, 'Rascunhos').locator('li').count()) === 1,
+  )
+  await list.getByRole('searchbox', { name: 'Buscar propostas' }).fill('')
+
   await list.getByRole('button', { name: /1 encerrada/ }).click()
   await list.getByRole('button', { name: 'Renovar por 30 dias' }).click()
   await page.waitForTimeout(200)
   ok(
     'vencida renovada volta a esperar resposta',
-    (await list.getByRole('button', { name: 'Aprovou' }).count()) === 2,
+    (await column(page, 'Esperando resposta').getByRole('button', { name: 'Aprovou' }).count()) === 2,
   )
-  await page.screenshot({ path: OUT + '/5-lista.png' })
+  await urgent.getByRole('button', { name: 'Recusou' }).click()
+  await page.waitForTimeout(200)
+  ok('resolvida a urgente, o destaque muda', (await urgent.count()) === 0)
+  await page.getByRole('button', { name: 'Desfazer' }).click()
+  await page.waitForTimeout(200)
+  ok('desfazer traz de volta', (await urgent.count()) === 1)
+  await page.setViewportSize({ width: 960, height: 860 })
+  await page.waitForTimeout(300)
+  ok(
+    'cabe na janela mínima',
+    await list.evaluate((el) =>
+      [...el.querySelectorAll('*')].every(
+        (e) => e.scrollWidth <= e.clientWidth + 1 || getComputedStyle(e).overflowX !== 'auto',
+      ),
+    ),
+  )
+  await page.screenshot({ path: OUT + '/5b-estreita.png' })
+  await page.setViewportSize({ width: 1360, height: 860 })
   await page.evaluate(() => (document.documentElement.dataset.theme = 'papel'))
   await page.waitForTimeout(300)
   await page.screenshot({ path: OUT + '/6-lista-papel.png' })
-  await list.getByRole('button', { name: /^Aplicativo de vistorias/ }).click()
+  await list.getByRole('button', { name: 'Abrir Aplicativo de vistorias' }).click()
   await page.waitForTimeout(300)
   await page.screenshot({ path: OUT + '/7-folha-papel.png' })
   await page.evaluate(() => (document.documentElement.dataset.theme = 'grafite'))

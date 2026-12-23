@@ -1,10 +1,11 @@
-import { addDays, type Proposal } from '@shared/proposals'
+import { addDays, isoDay, type Proposal } from '@shared/proposals'
 import { useNav } from '@/app/nav-store'
 import { confirm } from '@/components/ui/dialogs'
 import { useHours } from '@/features/hours'
 import { api } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { toast } from '@/lib/toast'
+import { reminderLink } from './proposal-view'
 import { useProposals } from './proposals-store'
 
 /** Os passos de uma proposta: os mesmos na lista e na folha. */
@@ -28,6 +29,9 @@ export const backToDraft = (p: Proposal): void => useProposals.getState().patch(
 export const renew = (p: Proposal, today: string): void =>
   useProposals.getState().patch(p.id, { validUntil: addDays(today, 30) })
 
+/** Abre no programa de e-mail a mensagem já escrita: quem confere e envia é a pessoa. */
+export const remind = (p: Proposal): void => void window.open(reminderLink(p))
+
 export async function approve(p: Proposal): Promise<void> {
   const ok = await confirm({
     title: 'O cliente aprovou?',
@@ -37,8 +41,9 @@ export async function approve(p: Proposal): Promise<void> {
   })
   if (!ok) return
   try {
-    const approvedPdf = await api.proposals.archivePdf({ ...p, status: 'approved' })
-    useProposals.getState().patch(p.id, { status: 'approved', approvedPdf })
+    const approvedAt = isoDay(new Date())
+    const approvedPdf = await api.proposals.archivePdf({ ...p, status: 'approved', approvedAt })
+    useProposals.getState().patch(p.id, { status: 'approved', approvedPdf, approvedAt })
     await useProposals.getState().flush()
   } catch (err) {
     toast.error(errorMessage(err))

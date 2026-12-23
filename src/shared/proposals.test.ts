@@ -94,6 +94,18 @@ describe('propostas', () => {
     expect(normalizeProposals('nada').proposals).toEqual([])
   })
 
+  it('guarda o dia da aprovação; as aprovadas antigas usam o da emissão', () => {
+    const { proposals } = normalizeProposals({
+      proposals: [
+        base({ id: 'a', status: 'approved', issuedAt: '2026-10-01', approvedAt: '2026-10-14' }),
+        { ...base({ id: 'b', status: 'approved', issuedAt: '2026-10-01' }), approvedAt: undefined },
+        base({ id: 'c', status: 'sent', approvedAt: '2026-10-14' }),
+      ],
+    })
+    expect(proposals.map((p) => p.approvedAt)).toEqual(['2026-10-14', '2026-10-01', ''])
+    expect(duplicateProposal(proposals[0], proposals, NOW).approvedAt).toBe('')
+  })
+
   it('linhas e nome de arquivo', () => {
     expect(linesOf('- um\n\n• dois\n  três ')).toEqual(['um', 'dois', 'três'])
     expect(proposalFileName({ number: '2026-014', title: 'Portal: guias/lote?' })).toBe(
