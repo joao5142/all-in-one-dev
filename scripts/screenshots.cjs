@@ -474,10 +474,11 @@ async function capture(theme, themeLabel) {
     await wait(500)
     await page.getByRole('button', { name: 'Nova proposta' }).first().click()
     await wait(300)
-    const T = '[data-tool="proposals"] '
-    await page.locator(T + 'input[placeholder^="Ex.: Portal"]').fill('Loja Exemplo · app de fidelidade')
-    await page.locator(T + 'label:has-text("Cliente") input').fill('Loja Exemplo')
-    await page.locator(T + 'label:has-text("A quem vai") input').fill('A/C: Marina, gerente de produto')
+    const T = 'div[data-tool="proposals"] '
+    const tool = page.locator('div[data-tool="proposals"]')
+    await tool.getByLabel('Título', { exact: true }).fill('Loja Exemplo · app de fidelidade')
+    await tool.getByLabel('Cliente', { exact: true }).fill('Loja Exemplo')
+    await tool.getByLabel('A quem vai').fill('A/C: Marina, gerente de produto')
     for (const [label, value] of [
       ['Valor por hora', '150'],
       ['Entrada', '30'],
@@ -494,18 +495,22 @@ async function capture(theme, themeLabel) {
       ['Testes, ajustes e publicação', 'Testes ponta a ponta e publicação nas lojas', '24'],
     ]
     for (let i = 0; i < steps.length; i++) {
-      if (i > 0) await page.locator(T + 'tfoot button:has-text("Etapa")').click()
+      if (i > 0)
+        await tool.getByRole('group', { name: 'Total' }).getByRole('button', { name: 'Etapa' }).click()
       await page.getByLabel(`Título da etapa ${i + 1}`).fill(steps[i][0])
       await page.getByLabel(`Descrição da etapa ${i + 1}`).fill(steps[i][1])
       const h = page.getByLabel(`Horas da etapa ${i + 1}`)
       await h.fill(steps[i][2])
       await h.blur()
     }
-    await page
-      .locator(T + 'label:has-text("Contexto") textarea')
+    await tool
+      .getByLabel('Contexto')
       .fill('Clientes compram uma vez e não voltam; o programa de pontos quer trazer a segunda compra.')
     await wait(900)
-    await page.locator(T + 'input[placeholder^="Ex.: Portal"]').scrollIntoViewIfNeeded()
+    await page
+      .locator(T + 'fieldset')
+      .first()
+      .evaluate((el) => el.parentElement.scrollTo(0, 0))
     await shot(page, '08-propostas')
   }
   if (want('projetos')) {

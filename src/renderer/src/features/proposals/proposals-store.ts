@@ -29,6 +29,7 @@ interface ProposalsState {
 }
 
 let timer: number | undefined
+let listening = false
 
 /** Propostas: a lista inteira fica em memória e é gravada em Propostas/propostas.json pouco depois de cada mudança. */
 export const useProposals = create<ProposalsState>()((set, get) => {
@@ -47,6 +48,9 @@ export const useProposals = create<ProposalsState>()((set, get) => {
     dirty: false,
 
     load: async () => {
+      // Rascunho criado pelo assistente: aparece sem precisar reabrir a tela.
+      if (!listening) api.proposals.onChanged(() => void get().reload())
+      listening = true
       try {
         const file = await api.proposals.load()
         // O que foi editado antes de terminar de carregar continua valendo.

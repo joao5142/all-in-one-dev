@@ -24,8 +24,6 @@ export function ProposalsTool() {
 
   useEffect(() => {
     void useProposals.getState().load()
-    // Rascunho criado pelo assistente: aparece sem precisar reabrir a tela.
-    return api.proposals.onChanged(() => void useProposals.getState().reload())
   }, [])
   // Sair da tela grava na hora o que estiver pendente.
   useEffect(() => {
