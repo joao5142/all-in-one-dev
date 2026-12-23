@@ -28,6 +28,7 @@ O que protege o app, onde está no código e o teste que confere. Revisão de 15
 - MySQL: o pedido `LOAD DATA LOCAL` (servidor falso lendo arquivos daqui) está desligado.
 - SQLite: arquivo deste computador, sem rede. Roda num processo separado; nenhum comando abre ou cria outro arquivo (`ATTACH`, `VACUUM INTO`) nem carrega extensão nativa, nem com o cadeado aberto (`sqlite.e2e.cjs`, `sqlite-core.test.ts`).
 - OpenRouter: `OPENROUTER_BASE_URL` só `https` (ou `http` deste computador, para testes).
+- Transferir (WebRTC Direct): a porta só abre com o link aberto e fecha com ele, ao expirar (10 min sem ninguém) ou ao sair do app. Só fala com endereços da rede local. O QR code leva a impressão digital do certificado deste PC (o celular recusa outro) e um segredo sorteado a cada link: sem ele, o pedido de conexão nem é respondido, e o primeiro texto do canal precisa trazer o token derivado dele. Tudo vai por DTLS. Esses dados ficam depois do `#`, que o navegador não envia ao site. O outro lado só vê os arquivos escolhidos (por um número sorteado, nunca o caminho) e só grava depois do "Receber", numa pasta só, com nome limpo e tamanho conferido (`transfer.test.ts`, `transferir.e2e.cjs`).
 
 ## 4. SQL injection
 

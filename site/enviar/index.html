@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#111318" />
+    <title>Transferir · All in One Dev</title>
+    <link rel="stylesheet" href="./enviar.css" />
+    <script src="./enviar.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <p class="logo">joao<span>.dev</span></p>
+
+      <section id="aviso">
+        <h1 id="aviso-titulo">Conectando…</h1>
+        <p id="aviso-texto">Procurando o computador na sua rede.</p>
+        <button id="tentar" class="forte" type="button" hidden>Tentar de novo</button>
+      </section>
+
+      <div id="pronto" hidden>
+        <section>
+          <h1 id="titulo">Arquivos do computador</h1>
+          <p id="resumo"></p>
+          <ul id="lista"></ul>
+          <button id="baixar-tudo" class="forte" type="button" hidden>Baixar tudo</button>
+        </section>
+        <section class="enviar">
+          <h2>Enviar para o computador</h2>
+          <p id="enviar-texto">Quem está no computador confirma antes de receber.</p>
+          <ul id="enviados"></ul>
+          <button id="escolher" type="button">Escolher fotos ou arquivos</button>
+          <input id="arquivos" type="file" multiple hidden aria-label="Arquivos para enviar" />
+        </section>
+      </div>
+
+      <p class="rodape">
+        Os arquivos vão direto de um aparelho ao outro, criptografados. Nada passa pela internet.
+      </p>
+      <noscript>Esta página precisa de JavaScript.</noscript>
+    </main>
+  </body>
+</html>

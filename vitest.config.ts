@@ -6,6 +6,8 @@ export default defineConfig({
     alias: {
       '@': resolve(__dirname, 'src/renderer/src'),
       '@shared': resolve(__dirname, 'src/shared'),
+      '#werift/dtls': resolve(__dirname, 'node_modules/werift/lib/dtls/src/index.js'),
+      '#werift/sctp': resolve(__dirname, 'node_modules/werift/lib/sctp/src/index.js'),
     },
   },
   test: {
