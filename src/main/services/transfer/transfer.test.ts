@@ -3,7 +3,13 @@ import crypto from 'node:crypto'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { encodeTransferLink, isLanAddress, safeFileName, type TransferState } from '../../../shared/transfer'
+import {
+  encodeTransferLink,
+  isLanAddress,
+  safeFileName,
+  type FirewallState,
+  type TransferState,
+} from '../../../shared/transfer'
 import { bindingResponse, isValidRequest } from './stun'
 import { TransferService } from './transfer-service'
 import { credentials, lanAddresses, type DirectChannel } from './webrtc-direct'
@@ -203,5 +209,21 @@ describe('TransferService', () => {
     await until(c.isClosed)
     expect(c.sent.at(-1)).toEqual({ t: 'bye' })
     expect(state).toMatchObject({ active: false, url: null, device: null })
+  })
+
+  it('mostra o firewall barrando e some depois de liberar', async () => {
+    let firewall: FirewallState = 'blocked'
+    const guarded = new TransferService({
+      folder,
+      onChange: (s) => (state = s),
+      addresses: () => ['192.168.0.12'],
+      firewall: { read: async () => firewall, allow: async () => void (firewall = 'ok') },
+    })
+    await guarded.start()
+    await until(() => state.firewall === 'blocked')
+    expect(state.reached).toBe(false)
+    await guarded.allowFirewall()
+    expect(state.firewall).toBe('ok')
+    guarded.stop()
   })
 })

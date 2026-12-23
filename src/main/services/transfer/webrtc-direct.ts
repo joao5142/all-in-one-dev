@@ -81,12 +81,15 @@ export class DirectServer {
     readonly link: TransferLink,
     private readonly onChannel: (channel: DirectChannel) => void,
     private readonly accepts: (address: string) => boolean,
+    private readonly onReach: () => void,
   ) {}
 
   static async open(options: {
     addresses: string[]
     onChannel: (channel: DirectChannel) => void
     accepts?: (address: string) => boolean
+    /** Chegou um pedido assinado com o segredo do link: o caminho até aqui está livre. */
+    onReach?: () => void
   }): Promise<DirectServer> {
     const cert = await CipherContext.createSelfSignedCertificateWithKey(
       { signature: SignatureAlgorithm.ecdsa_3, hash: HashAlgorithm.sha256_4 },
@@ -121,6 +124,7 @@ export class DirectServer {
       },
       options.onChannel,
       options.accepts ?? isLanAddress,
+      options.onReach ?? (() => undefined),
     )
     server.listen()
     return server
@@ -139,6 +143,7 @@ export class DirectServer {
           if (this.peers.size >= MAX_PEERS) return
           peer = this.createPeer(key, from.address, from.port)
           this.peers.set(key, peer)
+          this.onReach()
         }
         peer.seen = Date.now()
         this.send(bindingResponse(data, from.address, from.port, password), from.port, from.address)

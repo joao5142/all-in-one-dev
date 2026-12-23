@@ -7,6 +7,7 @@ import {
   TRANSFER_TTL_MS,
   encodeTransferLink,
   safeFileName,
+  type FirewallState,
   type TransferFile,
   type TransferItem,
   type TransferOffer,
@@ -48,6 +49,7 @@ interface Options {
   onChange: (state: TransferState) => void
   addresses?: () => string[]
   accepts?: (address: string) => boolean
+  firewall?: { read: () => Promise<FirewallState>; allow: () => Promise<void> }
 }
 
 const newId = (): string => crypto.randomBytes(8).toString('hex')
@@ -69,6 +71,8 @@ export class TransferService {
   private files: Array<TransferFile & { path: string }> = []
   private items: TransferItem[] = []
   private notify: NodeJS.Timeout | null = null
+  private firewall: FirewallState = 'unknown'
+  private reached = false
 
   constructor(private readonly options: Options) {}
 
@@ -76,6 +80,8 @@ export class TransferService {
     const offer = this.session?.offer
     return {
       active: this.server !== null,
+      firewall: this.firewall,
+      reached: this.reached,
       url: this.url,
       expiresAt: this.session?.ready ? null : this.expiresAt,
       device: this.session?.ready ? this.session.device : null,
@@ -140,12 +146,33 @@ export class TransferService {
       addresses,
       accepts: this.options.accepts,
       onChannel: (channel) => this.attach(channel),
+      onReach: () => {
+        this.reached = true
+        this.changed(true)
+      },
     })
     if (this.server) return server.close() // dois cliques seguidos
     this.server = server
     this.url = `${TRANSFER_PAGE}#${encodeTransferLink(server.link)}`
+    this.reached = false
     this.armExpiry()
     this.changed(true)
+    void this.checkFirewall()
+  }
+
+  async checkFirewall(): Promise<void> {
+    if (!this.server || !this.options.firewall) return
+    this.firewall = await this.options.firewall.read()
+    this.changed(true)
+  }
+
+  /** Pede a permissão ao Windows, que pergunta ao usuário, e confere se valeu. */
+  async allowFirewall(): Promise<void> {
+    if (!this.options.firewall) return
+    await this.options.firewall.allow()
+    await this.checkFirewall()
+    if (this.firewall === 'blocked')
+      throw new Error('O firewall continua barrando. Veja se a empresa ou um antivírus controla as regras.')
   }
 
   stop(): void {

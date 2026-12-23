@@ -9,6 +9,7 @@ import {
   Lock,
   Plus,
   QrCode as QrIcon,
+  ShieldAlert,
   Smartphone,
   X,
 } from 'lucide-react'
@@ -66,6 +67,15 @@ export function TransferTool() {
     if (files.length) void add(api.transfer.drop(files))
   }
 
+  // O Windows pode ter acabado de perguntar sobre o firewall: ao voltar para o app, confere de novo.
+  const barred = state?.active && (state.firewall === 'blocked' || state.firewall === 'strict')
+  useEffect(() => {
+    if (!barred) return
+    const recheck = () => void api.transfer.checkFirewall()
+    window.addEventListener('focus', recheck)
+    return () => window.removeEventListener('focus', recheck)
+  }, [barred])
+
   const start = async () => {
     setStarting(true)
     await attempt(api.transfer.start())
@@ -103,7 +113,11 @@ export function TransferTool() {
                 className={cn('h-2 w-2 rounded-full', state.device ? 'bg-hue' : 'bg-ink-faint')}
                 aria-hidden="true"
               />
-              {state.device ? `${state.device} conectado` : 'Esperando um aparelho'}
+              {state.device
+                ? `${state.device} conectado`
+                : state.reached
+                  ? 'Um aparelho chegou, conectando'
+                  : 'Esperando um aparelho'}
             </span>
           )
         }
@@ -124,6 +138,9 @@ export function TransferTool() {
       />
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-5">
+          {barred && !state.device && !state.reached && (
+            <FirewallNotice strict={state.firewall === 'strict'} />
+          )}
           {state.active && state.url ? (
             <Connect state={state} url={state.url} copied={copied} onCopy={() => void copy()} />
           ) : (
@@ -248,10 +265,45 @@ function Connect({
           {state.expiresAt && <Countdown until={state.expiresAt} />}
         </div>
         <p className="text-xs text-ink-muted">
-          O link funciona como uma senha: mande só para quem deve receber os arquivos. Se o Windows perguntar
-          sobre o firewall, permita em redes privadas.
+          O link funciona como uma senha: mande só para quem deve receber os arquivos.
         </p>
       </div>
+    </section>
+  )
+}
+
+/** Sem isto, o celular tenta, o Windows descarta em silêncio e ninguém fica sabendo. */
+function FirewallNotice({ strict }: { strict: boolean }) {
+  const [busy, setBusy] = useState(false)
+  const allow = async () => {
+    setBusy(true)
+    try {
+      await api.transfer.allowFirewall()
+      toast.success('Liberado. Tente de novo no celular.')
+    } catch (err) {
+      toast.error(errorMessage(err))
+    }
+    setBusy(false)
+  }
+  return (
+    <section
+      role="alert"
+      className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-warn/40 bg-warn/5 p-4"
+    >
+      <ShieldAlert size={20} className="flex-none text-warn" aria-hidden="true" />
+      <div className="min-w-[260px] flex-1">
+        <h2 className="text-[13px] font-semibold">O Firewall do Windows está barrando o celular</h2>
+        <p className="text-xs leading-relaxed text-ink-muted">
+          {strict
+            ? 'Ele está recusando todas as conexões de entrada. Em Segurança do Windows, Firewall e proteção de rede, abra a rede ativa e desmarque a opção que bloqueia todas as conexões.'
+            : 'O Windows vai pedir sua confirmação. A permissão vale só para este app e só para aparelhos da mesma rede.'}
+        </p>
+      </div>
+      {!strict && (
+        <Button variant="primary" disabled={busy} onClick={() => void allow()}>
+          {busy ? 'Esperando o Windows' : 'Liberar'}
+        </Button>
+      )}
     </section>
   )
 }
