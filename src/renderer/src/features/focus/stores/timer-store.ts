@@ -112,9 +112,13 @@ export const useTimer = create<TimerState>()(
         const settings = useFocusSettings.getState()
         if (mode === 'focus') {
           const minutes = Math.round(duration / 60)
-          useForest
-            .getState()
-            .plant({ date: new Date().toISOString(), minutes, kind: 'tree', task: activeTaskText() })
+          useForest.getState().plant({
+            date: new Date().toISOString(),
+            minutes,
+            kind: 'tree',
+            task: activeTaskText(),
+            taskId: get().activeTaskId ?? undefined,
+          })
           const sessions = completedFocusSessions + 1
           const isLong = sessions % settings.longBreakEvery === 0
           const breakMinutes = isLong ? settings.longBreakMinutes : settings.shortBreakMinutes

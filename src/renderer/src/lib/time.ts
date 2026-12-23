@@ -25,3 +25,12 @@ export function localDay(date = new Date()): string {
   const d = String(date.getDate()).padStart(2, '0')
   return `${y}-${m}-${d}`
 }
+
+/** "2026-12-31" + 1 -> "2027-01-01". Conta de calendário em UTC: não depende do fuso nem do horário de verão. */
+export function addDays(day: string, delta: number): string {
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number]
+  return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10)
+}
+
+/** 0 = domingo … 6 = sábado */
+export const weekdayOf = (day: string): number => new Date(`${day}T00:00:00Z`).getUTCDay()

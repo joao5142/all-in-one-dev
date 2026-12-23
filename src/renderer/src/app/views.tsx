@@ -41,6 +41,7 @@ const Diagrams = tool('diagrams', () => import('@/features/diagrams/view'))
 const Notes = tool('notes', () => import('@/features/notes/view'))
 const Wiki = tool('wiki', () => import('@/features/wiki/view'))
 const Docs = tool('docs', () => import('@/features/docs/view'))
+const Plan = tool('plan', () => import('@/features/plan/view'))
 const Focus = tool('focus', () => import('@/features/focus/view'))
 const Proposals = tool('proposals', () => import('@/features/proposals/view'))
 const Projects = tool('projects', () => import('@/features/projects/view'))
@@ -114,6 +115,7 @@ export const VIEWS: Record<ToolId, () => ReactNode> = {
   notes: () => <Notes />,
   wiki: () => <Wiki />,
   docs: () => <Docs />,
+  plan: () => <Plan />,
   focus: () => <Focus />,
   proposals: () => <Proposals />,
   projects: () => <Projects />,

@@ -6,6 +6,14 @@ export interface ForestEntry {
   minutes: number
   kind: 'tree' | 'dead'
   task?: string
+  taskId?: string
+}
+
+/** Minutos de foco completo numa tarefa, num dia. */
+export function minutesOn(entries: ForestEntry[], taskId: string, day: string): number {
+  return entries
+    .filter((e) => e.taskId === taskId && e.kind === 'tree' && localDay(new Date(e.date)) === day)
+    .reduce((sum, e) => sum + e.minutes, 0)
 }
 
 /** Dias seguidos (terminando hoje ou ontem) com pelo menos uma árvore viva. */

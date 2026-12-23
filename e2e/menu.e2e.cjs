@@ -18,7 +18,7 @@ const launch = async () => {
   await page.getByRole('button', { name: 'Usar esta pasta' }).click()
   const item = (id) => nav.locator(`button[data-tool="${id}"]`)
   await item('xml').waitFor()
-  ok('começa com tudo', (await nav.locator('button[data-tool]').count()) === 17)
+  ok('começa com tudo', (await nav.locator('button[data-tool]').count()) === 18)
 
   // Botão direito
   await item('xml').click({ button: 'right' })
@@ -39,7 +39,7 @@ const launch = async () => {
   await toggle('XML').waitFor()
   await page.waitForTimeout(600)
   for (const name of ['Wiki', 'Docs', 'Propostas', 'XML', 'Diagramas', 'Foco']) await toggle(name).click()
-  ok('conta o que ficou', await page.getByText('9 de 15 no menu').isVisible())
+  ok('conta o que ficou', await page.getByText('10 de 16 no menu').isVisible())
   ok('grupo vazio perde o título', (await nav.getByText('Empresa', { exact: true }).count()) === 0)
   await page.waitForTimeout(200)
   await page.screenshot({ path: OUT + '/3-ajustes.png' })
