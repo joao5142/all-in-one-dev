@@ -24,7 +24,7 @@ interface PageHeaderProps {
 export function PageHeader({ title, context, actions, menu, className }: PageHeaderProps) {
   const setPalette = useNav((s) => s.setPalette)
   const tool = useCurrentTool()
-  const colored = tool && ['daily', 'business', 'tools'].includes(tool.group)
+  const colored = tool && ['start', 'daily', 'business', 'tools'].includes(tool.group)
   const Icon = tool?.icon
   return (
     <header

@@ -18,7 +18,7 @@ Cada tela aparece nos dois temas: primeiro o escuro (Grafite), logo abaixo o cla
 
 | Ferramenta     | Atalho   | O que faz                                                                                |
 | -------------- | -------- | ---------------------------------------------------------------------------------------- |
-| **Início**     | `Ctrl+0` | Tarefas do dia, o mês nas Horas, o foco e uma pergunta rápida ao assistente              |
+| **Início**     | `Ctrl+0` | O que fazer agora, o que espera você em cada ferramenta e onde você parou                |
 | **Plano**      |          | A semana e as atividades do dia; o que foi feito vira lançamento nas Horas               |
 | **Horas**      | `Ctrl+6` | O que foi feito em cada projeto, mês a mês, e relatório em PDF com a sua marca           |
 | **Assistente** | `Ctrl+7` | Chat com IA que lê e organiza seus arquivos, só dentro da biblioteca                     |

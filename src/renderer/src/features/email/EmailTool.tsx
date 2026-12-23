@@ -13,12 +13,11 @@ import { AccountDialog } from './AccountDialog'
 import { shortDate } from './email-dates'
 import { isNotice } from './email-logic'
 import { useEmailPrefs } from './email-prefs'
-import { isNew, useEmail } from './email-store'
+import { isNew, refreshIfStale, useEmail } from './email-store'
 import { MessageList } from './MessageList'
 import { MessageView } from './MessageView'
 import { SenderPanel } from './SenderPanel'
 
-const STALE_MS = 2 * 60_000
 const POLL_MS = 5 * 60_000
 
 export function EmailTool() {
@@ -40,9 +39,8 @@ export function EmailTool() {
   const ready = !!accounts?.length
   useEffect(() => {
     if (!visible || !ready) return
-    const { updatedAt: last, refresh } = useEmail.getState()
-    if (!last || Date.now() - last > STALE_MS) void refresh()
-    const timer = setInterval(() => void refresh(), POLL_MS)
+    refreshIfStale()
+    const timer = setInterval(() => void useEmail.getState().refresh(), POLL_MS)
     return () => clearInterval(timer)
   }, [visible, ready])
 

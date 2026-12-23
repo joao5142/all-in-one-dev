@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { MoreHorizontal, Moon, Play, Repeat } from 'lucide-react'
 import {
   activeTaskText,
+  focusOn,
   formatMinutes,
-  useFocusSettings,
   useRemaining,
   useTasks,
   useTimer,
@@ -258,15 +258,6 @@ function Row({
       </IconButton>
     </div>
   )
-}
-
-/** Escolhe a atividade e, se o timer estiver parado, começa um foco. */
-function focusOn(id: string): void {
-  const timer = useTimer.getState()
-  timer.setActiveTask(id)
-  if (timer.status !== 'idle') return
-  timer.choose('focus')
-  timer.start(useFocusSettings.getState().focusMinutes)
 }
 
 function FocusCard({ next }: { next?: Task }) {

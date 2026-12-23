@@ -398,6 +398,16 @@ async function capture(theme, themeLabel) {
   if (want('inicio')) {
     await nav(page, 'Início')
     await wait(900)
+    // Duas das tarefas entram no dia, com duração.
+    const home = page.locator('div[data-tool="home"]')
+    await home.getByRole('button', { name: /Revisar PR do checkout/ }).click()
+    await home.getByRole('button', { name: 'Nova atividade' }).click()
+    for (const t of ['Tela de pedidos com filtro 2h', 'Reunião com a Clínica Aurora 45min tarde']) {
+      await home.getByRole('textbox', { name: 'Nova atividade' }).fill(t)
+      await page.keyboard.press('Enter')
+    }
+    await home.getByRole('button', { name: 'Nova atividade' }).click()
+    await wait(400)
     await shot(page, '01-inicio')
   }
   if (want('horas')) {
@@ -460,7 +470,12 @@ async function capture(theme, themeLabel) {
   if (want('docs')) {
     await nav(page, 'Docs')
     await wait(700)
-    await page.locator('[data-tool="docs"] :is(button,li):visible', { hasText: 'ADR-007' }).first().click()
+    const docs = page.locator('div[data-tool="docs"]')
+    await docs.locator('button[aria-expanded="false"]', { hasText: 'Loja' }).first().click()
+    await docs
+      .getByRole('button', { name: /ADR-007/ })
+      .first()
+      .click()
     await wait(1200)
     await shot(page, '06-docs')
   }

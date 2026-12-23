@@ -80,13 +80,14 @@ const nav = (page, name) =>
   await page.keyboard.press('Control+Shift+B')
   await page.waitForTimeout(200)
 
-  // Início: lista simples
+  // Início: puxa para hoje uma tarefa do Foco e conclui
   await nav(page, 'Início')
-  await page.waitForTimeout(300)
-  const home1 = page.locator('[data-tool="home"] li', { hasText: 'Microfrontends' })
-  await home1.locator('span', { hasText: 'Microfrontends' }).click()
-  await page.waitForTimeout(200)
-  ok('Início: clicar no texto conclui', await home1.locator('input[type=checkbox]').isChecked())
+  const home1 = page.locator('div[data-tool="home"]')
+  await home1.getByRole('button', { name: /Microfrontends/ }).click()
+  await home1.getByRole('heading', { name: /Microfrontends/ }).waitFor()
+  await home1.getByRole('button', { name: 'Concluir' }).click()
+  await home1.getByText('Tudo feito por hoje').waitFor()
+  ok('Início: a tarefa do Foco entra no dia e conclui', true)
 
   // Wiki
   await nav(page, 'Wiki')

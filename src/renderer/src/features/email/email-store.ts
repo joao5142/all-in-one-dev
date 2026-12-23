@@ -103,3 +103,11 @@ export const useEmail = create<EmailState>()((set, get) => ({
 
 export const isNew = (m: EmailHeader, opened: ReadonlySet<string>): boolean =>
   !m.seen && !opened.has(messageKey(m))
+
+const STALE_MS = 2 * 60_000
+
+/** Busca se já passou um tempo desde a última vez. */
+export function refreshIfStale(): void {
+  const { updatedAt, loading, refresh } = useEmail.getState()
+  if (!loading && (!updatedAt || Date.now() - updatedAt > STALE_MS)) void refresh()
+}

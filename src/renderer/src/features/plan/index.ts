@@ -3,5 +3,8 @@
  * Fora desta pasta, importe só daqui (ou do manifest.ts); o resto é interno.
  */
 export { manifest } from './manifest'
-export { isDayOff, relativeDay, roomText } from './plan-logic'
+export { AddTask } from './AddTask'
+export { frontStyle } from './front-tone'
+export { capacityOf, holidayOf, isDayOff, isLate, relativeDay, roomText, totalMinutes } from './plan-logic'
 export { usePlan } from './plan-store'
+export { useToday } from './useToday'

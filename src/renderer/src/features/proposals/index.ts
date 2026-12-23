@@ -4,3 +4,4 @@
  */
 export { manifest } from './manifest'
 export { useProposals } from './proposals-store'
+export { isUrgent, validityText } from './proposal-view'

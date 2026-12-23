@@ -4,7 +4,7 @@ import * as assistant from '@/features/assistant'
 import * as focus from '@/features/focus'
 import * as hours from '@/features/hours'
 import type * as settings from '@/features/settings'
-import { Home } from './Home'
+import { Home } from './home/Home'
 import type { ToolId } from './tools'
 
 /**
