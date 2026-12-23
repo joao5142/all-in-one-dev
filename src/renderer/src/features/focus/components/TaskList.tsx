@@ -3,6 +3,7 @@ import { GripVertical, Plus, Trash2 } from 'lucide-react'
 import { Button, IconButton } from '@/components/ui/Button'
 import { Tag } from '@/components/ui/Tag'
 import { cn } from '@/lib/cn'
+import { localDay } from '@/lib/time'
 import { useNav } from '@/app/nav-store'
 import { parseTaskInput } from '../lib/focus-logic'
 import { PRIORITY_LABEL, useTasks, type Priority, type Task } from '../stores/tasks-store'
@@ -33,7 +34,15 @@ export function TaskList({ editable = false, limit, quickAdd = false }: TaskList
 
   let visible = tasks.filter((t) => (filter === 'todas' ? true : filter === 'feitas' ? t.done : !t.done))
   if (tag) visible = visible.filter((t) => t.tags.includes(tag))
-  if (!editable) visible = [...tasks.filter((t) => !t.done), ...tasks.filter((t) => t.done)]
+  if (!editable) {
+    // Tela inicial: o que é para agora. O que o Plano deixou para outro dia, e o que foi feito
+    // em dias passados, não entra.
+    const today = localDay()
+    visible = [
+      ...tasks.filter((t) => !t.done && (!t.day || t.day <= today)),
+      ...tasks.filter((t) => t.done && (!t.doneAt || localDay(new Date(t.doneAt)) === today)),
+    ]
+  }
   if (limit) visible = visible.slice(0, limit)
 
   return (

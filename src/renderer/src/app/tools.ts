@@ -8,6 +8,7 @@ import { manifest as focus } from '@/features/focus/manifest'
 import { manifest as hours } from '@/features/hours/manifest'
 import { manifest as http } from '@/features/http/manifest'
 import { manifest as notes } from '@/features/notes/manifest'
+import { manifest as plan } from '@/features/plan/manifest'
 import { manifest as projects } from '@/features/projects/manifest'
 import { manifest as proposals } from '@/features/proposals/manifest'
 import { manifest as settings } from '@/features/settings/manifest'
@@ -36,6 +37,7 @@ const home = {
  */
 export const TOOLS = [
   home,
+  plan,
   hours,
   assistant,
   notes,
