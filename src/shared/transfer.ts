@@ -36,13 +36,21 @@ export interface TransferOffer {
 
 /**
  * O Firewall do Windows deixa o celular chegar aqui? "strict": recusa tudo, até o que tem
- * permissão. "unknown": não deu para saber (outro sistema, outro firewall).
+ * permissão. "other": o Windows deixa, mas um antivírus tem firewall próprio. "unknown": não deu
+ * para saber (outro sistema).
  */
-export type FirewallState = 'ok' | 'blocked' | 'strict' | 'unknown'
+export type FirewallState = 'ok' | 'blocked' | 'strict' | 'other' | 'unknown'
+
+export interface FirewallInfo {
+  state: FirewallState
+  /** Nome do firewall do antivírus, se houver um ligado. */
+  other: string
+}
 
 export interface TransferState {
   active: boolean
   firewall: FirewallState
+  firewallOther: string
   /** Um aparelho com o link certo já chegou até aqui, mesmo sem ter terminado de conectar. */
   reached: boolean
   /** Endereço completo do QR code. Vale como senha: quem tem o link, conecta. */

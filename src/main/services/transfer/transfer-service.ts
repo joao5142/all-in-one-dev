@@ -7,7 +7,7 @@ import {
   TRANSFER_TTL_MS,
   encodeTransferLink,
   safeFileName,
-  type FirewallState,
+  type FirewallInfo,
   type TransferFile,
   type TransferItem,
   type TransferOffer,
@@ -49,7 +49,7 @@ interface Options {
   onChange: (state: TransferState) => void
   addresses?: () => string[]
   accepts?: (address: string) => boolean
-  firewall?: { read: () => Promise<FirewallState>; allow: () => Promise<void> }
+  firewall?: { read: () => Promise<FirewallInfo>; allow: () => Promise<void> }
 }
 
 const newId = (): string => crypto.randomBytes(8).toString('hex')
@@ -71,7 +71,7 @@ export class TransferService {
   private files: Array<TransferFile & { path: string }> = []
   private items: TransferItem[] = []
   private notify: NodeJS.Timeout | null = null
-  private firewall: FirewallState = 'unknown'
+  private firewall: FirewallInfo = { state: 'unknown', other: '' }
   private reached = false
 
   constructor(private readonly options: Options) {}
@@ -80,7 +80,8 @@ export class TransferService {
     const offer = this.session?.offer
     return {
       active: this.server !== null,
-      firewall: this.firewall,
+      firewall: this.firewall.state,
+      firewallOther: this.firewall.other,
       reached: this.reached,
       url: this.url,
       expiresAt: this.session?.ready ? null : this.expiresAt,
@@ -171,7 +172,7 @@ export class TransferService {
     if (!this.options.firewall) return
     await this.options.firewall.allow()
     await this.checkFirewall()
-    if (this.firewall === 'blocked')
+    if (this.firewall.state === 'blocked')
       throw new Error('O firewall continua barrando. Veja se a empresa ou um antivírus controla as regras.')
   }
 

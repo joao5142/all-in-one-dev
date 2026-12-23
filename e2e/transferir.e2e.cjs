@@ -146,6 +146,21 @@ const server = http.createServer((req, res) => {
   await page.waitForTimeout(200)
   await page.screenshot({ path: OUT + '/8-firewall.png' })
   ok('avisa quando o firewall barra', true)
+  await app.evaluate(
+    ({ BrowserWindow }, state) => BrowserWindow.getAllWindows()[0].webContents.send('transfer:event', state),
+    {
+      ...(await page.evaluate(() => window.api.transfer.state())),
+      active: true,
+      url,
+      firewall: 'other',
+      firewallOther: 'AVG Antivirus',
+      reached: false,
+      device: null,
+    },
+  )
+  await page.getByText('firewall do AVG Antivirus').waitFor()
+  await page.screenshot({ path: OUT + '/9-antivirus.png' })
+  ok('avisa do firewall do antivírus', true)
 
   console.log('erros:', JSON.stringify(errors))
   ok('sem erros na página', errors.length === 0)

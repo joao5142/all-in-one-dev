@@ -141,6 +141,16 @@ export function TransferTool() {
           {barred && !state.device && !state.reached && (
             <FirewallNotice strict={state.firewall === 'strict'} />
           )}
+          {state.active && state.firewall === 'other' && !state.device && !state.reached && (
+            <p className="flex items-start gap-2.5 rounded-xl border border-line p-4 text-xs leading-relaxed text-ink-muted">
+              <ShieldAlert size={16} className="mt-0.5 flex-none text-warn" aria-hidden="true" />
+              <span>
+                Este computador também usa o firewall do {state.firewallOther || 'antivírus'}. Se o celular
+                não conectar, abra o antivírus, marque esta rede como confiável (privada) e permita o All in
+                One Dev nas regras de aplicativos.
+              </span>
+            </p>
+          )}
           {state.active && state.url ? (
             <Connect state={state} url={state.url} copied={copied} onCopy={() => void copy()} />
           ) : (

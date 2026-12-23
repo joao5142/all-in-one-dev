@@ -217,7 +217,10 @@ describe('TransferService', () => {
       folder,
       onChange: (s) => (state = s),
       addresses: () => ['192.168.0.12'],
-      firewall: { read: async () => firewall, allow: async () => void (firewall = 'ok') },
+      firewall: {
+        read: async () => ({ state: firewall, other: '' }),
+        allow: async () => void (firewall = 'ok'),
+      },
     })
     await guarded.start()
     await until(() => state.firewall === 'blocked')
