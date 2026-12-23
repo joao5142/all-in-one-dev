@@ -1,19 +1,18 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { ChevronDown, EyeOff, SlidersHorizontal } from 'lucide-react'
 import { ResizablePane } from '@/components/ui/ResizablePane'
 import { formatClock, relativeTime } from '@/lib/time'
 import { cn } from '@/lib/cn'
+import { toast } from '@/lib/toast'
+import { openContextMenu } from '@/components/ui/context-menu'
 import { useLibrary } from '@/platform/library/library-store'
 import { AppLogo } from '@/platform/appearance/AppLogo'
 import { useRemaining, useTimer } from '@/features/focus'
+import { GROUP_LABEL, canHide, useMenu } from './menu-store'
 import { useNav } from './nav-store'
+import { openSettings } from './settings-nav'
 import { toolHueStyle } from './tool-hues'
 import { TOOLS, type ToolDef, type ToolGroup } from './tools'
-
-const GROUP_LABEL: Partial<Record<ToolGroup, string>> = {
-  daily: 'Dia a dia',
-  business: 'Empresa',
-  tools: 'Ferramentas',
-}
 
 /**
  * Menu principal. Nível 1 da hierarquia: "onde estou". Agrupado por uso,
@@ -21,6 +20,13 @@ const GROUP_LABEL: Partial<Record<ToolGroup, string>> = {
  */
 export function Rail() {
   const groups: ToolGroup[] = ['start', 'daily', 'business', 'tools']
+  const hidden = useMenu((s) => s.hidden)
+  // Com o tempo rodando, o Foco volta para o contador não sumir.
+  const focusBusy = useTimer((s) => s.status !== 'idle')
+  const visible = (t: ToolDef) => !hidden.includes(t.id) || (t.id === 'focus' && focusBusy)
+  const sections = groups
+    .map((group) => ({ group, tools: TOOLS.filter((t) => t.group === group && visible(t)) }))
+    .filter((s) => s.tools.length > 0)
   return (
     <ResizablePane
       as="nav"
@@ -34,19 +40,22 @@ export function Rail() {
       className="flex flex-col gap-0.5 border-r border-line bg-surface-1 px-2.5 py-3.5"
     >
       <AppLogo />
-      {groups.map((group) => (
-        <div key={group} className="flex flex-col gap-0.5">
-          {GROUP_LABEL[group] && (
-            <div className="px-3 pb-1.5 pt-3.5 text-xs font-semibold text-ink-faint">
-              {GROUP_LABEL[group]}
-            </div>
-          )}
-          {TOOLS.filter((t) => t.group === group).map((t) => (
-            <NavItem key={t.id} tool={t} />
-          ))}
-        </div>
-      ))}
-      <span className="flex-1" />
+      {/* Numa janela baixa, só a lista rola: Ajustes e o backup continuam à vista. */}
+      <div className="-mx-2.5 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2.5">
+        {sections.map(({ group, tools }) => (
+          <div key={group} className="flex flex-none flex-col gap-0.5">
+            {GROUP_LABEL[group] && (
+              <div className="px-3 pb-1.5 pt-3.5 text-xs font-semibold text-ink-faint">
+                {GROUP_LABEL[group]}
+              </div>
+            )}
+            {tools.map((t) => (
+              <NavItem key={t.id} tool={t} />
+            ))}
+          </div>
+        ))}
+        {hidden.length > 0 && <HiddenTools />}
+      </div>
       {TOOLS.filter((t) => t.group === 'footer').map((t) => (
         <NavItem key={t.id} tool={t} />
       ))}
@@ -55,18 +64,73 @@ export function Rail() {
   )
 }
 
+/** O que saiu do menu, recolhido: dá para lembrar que existe e trazer de volta com um clique. */
+function HiddenTools() {
+  const hidden = useMenu((s) => s.hidden)
+  const [open, setOpen] = useState(false)
+  const { show } = useMenu.getState()
+  return (
+    <div className="flex flex-none flex-col gap-0.5 pt-2">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="flex h-9 items-center gap-2.5 rounded-lg px-3 text-left text-[13px] text-ink-faint hover:bg-surface-2/60 hover:text-ink-muted"
+      >
+        <EyeOff size={17} strokeWidth={1.8} />
+        <span className="flex-1">
+          {hidden.length} {hidden.length === 1 ? 'escondido' : 'escondidos'}
+        </span>
+        <ChevronDown size={14} className={cn('transition-transform', open && 'rotate-180')} />
+      </button>
+      {open &&
+        TOOLS.filter((t) => hidden.includes(t.id)).map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            aria-label={`Mostrar ${t.label} no menu`}
+            style={toolHueStyle(t.id)}
+            onClick={() => show(t.id)}
+            className="flex h-9 items-center gap-2.5 rounded-lg px-3 text-left text-[13px] text-ink-muted hover:bg-surface-2/60 hover:text-ink"
+          >
+            <t.icon size={17} strokeWidth={1.8} className="text-hue/75" />
+            <span className="flex-1">{t.label}</span>
+            <span className="text-xs text-ink-faint">Mostrar</span>
+          </button>
+        ))}
+    </div>
+  )
+}
+
 function NavItem({ tool }: { tool: ToolDef }) {
   const active = useNav((s) => s.tool === tool.id)
   const go = useNav((s) => s.go)
   const Icon = tool.icon
   // Só as ferramentas têm cor; Início e Ajustes ficam no tom do tema.
-  const colored = tool.group === 'daily' || tool.group === 'business' || tool.group === 'tools'
+  const colored = canHide(tool)
+  const hide = () => {
+    useMenu.getState().hide(tool.id)
+    toast.action(`${tool.label} saiu do menu`, 'Desfazer', () => useMenu.getState().show(tool.id))
+  }
   return (
     <button
       type="button"
       data-tool={tool.id}
       style={toolHueStyle(tool.id)}
       onClick={() => go(tool.id)}
+      onContextMenu={
+        colored
+          ? (e) =>
+              openContextMenu(e, [
+                { label: `Esconder ${tool.label}`, icon: <EyeOff size={14} />, onSelect: hide },
+                {
+                  label: 'Escolher o que aparece...',
+                  icon: <SlidersHorizontal size={14} />,
+                  onSelect: () => openSettings('menu'),
+                },
+              ])
+          : undefined
+      }
       title={tool.shortcut ? `${tool.label} (${tool.shortcut})` : tool.label}
       aria-current={active ? 'page' : undefined}
       className={cn(

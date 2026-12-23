@@ -18,6 +18,7 @@ import {
   type ThemeInfo,
 } from '@/platform/appearance/appearance-store'
 import { useSettingsNav, type SettingsSection } from '@/app/settings-nav'
+import { MenuSettings } from './MenuSettings'
 import { LogoSettings } from './LogoSettings'
 import { UpdatesSettings } from './UpdatesSettings'
 
@@ -38,6 +39,7 @@ const OWN_TOP: SectionInfo[] = [
     label: 'Aparência',
     description: 'Tema (só as cores) e tamanho do texto.',
   },
+  { id: 'menu', label: 'Menu', description: 'O que aparece na lateral.' },
   { id: 'biblioteca', label: 'Biblioteca e backup', description: 'Onde ficam suas notas, horas e arquivos.' },
 ]
 const OWN_BOTTOM: SectionInfo[] = [
@@ -92,6 +94,9 @@ export function SettingsTool({ panels }: { panels: SettingsPanelDef[] }) {
               <Appearance />
             </Section>
             <Section info={sections[1]!}>
+              <MenuSettings />
+            </Section>
+            <Section info={sections[2]!}>
               <Library />
             </Section>
             {panels.map(({ Panel, ...info }) => (
