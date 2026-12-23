@@ -27,7 +27,7 @@ Cada tela aparece nos dois temas: primeiro o escuro (Grafite), logo abaixo o cla
 | **Docs**       | `Ctrl+9` | Documentos técnicos com modelo (ADR, RFC, postmortem, runbook…) e PDF                    |
 | **E-mail**     | menu     | Todas as contas (Gmail e IMAP): pessoas primeiro, avisos à parte, com ligação ao Plano   |
 | **Foco**       | `Ctrl+5` | Pomodoro, foco em tela cheia, tarefas e sequência de dias                                |
-| **Propostas**  | menu     | Orçamentos por hora, valor fixo ou etapa, com PDF e situação                             |
+| **Propostas**  | menu     | Orçamentos escritos na própria folha do cliente, com PDF e a situação de cada um         |
 | **Projetos**   | menu     | Estado do git de todos os repositórios e comandos em um clique                           |
 | **HTTP**       | menu     | Requisições em arquivos `.http`, ambientes e segredos lidos do `.env`                    |
 | **SQL**        | menu     | Cliente MySQL, PostgreSQL e SQLite com travas para produção e um agente de IA só leitura |

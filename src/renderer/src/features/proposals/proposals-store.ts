@@ -9,6 +9,7 @@ const SAVE_MS = 500
 interface ProposalsState {
   loaded: boolean
   proposals: Proposal[]
+  /** Aberta na folha; `null` mostra a lista. */
   activeId: string | null
   /** Há alteração ainda não gravada em disco. */
   dirty: boolean
@@ -28,6 +29,7 @@ interface ProposalsState {
 }
 
 let timer: number | undefined
+let listening = false
 
 /** Propostas: a lista inteira fica em memória e é gravada em Propostas/propostas.json pouco depois de cada mudança. */
 export const useProposals = create<ProposalsState>()((set, get) => {
@@ -46,13 +48,14 @@ export const useProposals = create<ProposalsState>()((set, get) => {
     dirty: false,
 
     load: async () => {
+      // Rascunho criado pelo assistente: aparece sem precisar reabrir a tela.
+      if (!listening) api.proposals.onChanged(() => void get().reload())
+      listening = true
       try {
         const file = await api.proposals.load()
         // O que foi editado antes de terminar de carregar continua valendo.
         if (get().dirty) return
-        const activeId = file.proposals.some((p) => p.id === get().activeId)
-          ? get().activeId
-          : (file.proposals[0]?.id ?? null)
+        const activeId = file.proposals.some((p) => p.id === get().activeId) ? get().activeId : null
         set({ loaded: true, proposals: file.proposals, activeId })
       } catch (err) {
         toast.error(errorMessage(err))
@@ -75,7 +78,7 @@ export const useProposals = create<ProposalsState>()((set, get) => {
 
     remove: (id) => {
       const rest = get().proposals.filter((p) => p.id !== id)
-      touch(rest, { activeId: get().activeId === id ? (rest[0]?.id ?? null) : get().activeId })
+      touch(rest, { activeId: get().activeId === id ? null : get().activeId })
     },
 
     patch: (id, patch) => edit(id, (p) => ({ ...p, ...patch })),
