@@ -90,6 +90,8 @@ const api: DevSuiteApi = {
     state: () => ipcRenderer.invoke(IPC.transferState),
     start: () => ipcRenderer.invoke(IPC.transferStart),
     stop: () => ipcRenderer.invoke(IPC.transferStop),
+    checkFirewall: () => ipcRenderer.invoke(IPC.transferFirewall),
+    allowFirewall: () => ipcRenderer.invoke(IPC.transferAllow),
     pick: () => ipcRenderer.invoke(IPC.transferPick),
     // O caminho sai do próprio arquivo arrastado: a tela não consegue pedir um caminho qualquer.
     drop: (files) =>

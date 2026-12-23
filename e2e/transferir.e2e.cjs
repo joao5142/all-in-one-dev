@@ -118,6 +118,35 @@ const server = http.createServer((req, res) => {
   await phone.locator('text=Conexão encerrada').waitFor({ timeout: 40000 })
   ok('encerrar fecha dos dois lados', true)
 
+  // Um PC que não responde (é o que o firewall causa): o celular diz onde procurou.
+  const dead = url.split('#')[1].replace(/~\d+~/, '~9~')
+  await phone.goto('about:blank')
+  await phone.goto(`http://localhost:${server.address().port}/enviar/#${dead}`)
+  await phone.locator('text=O computador não respondeu').waitFor({ timeout: 40000 })
+  ok(
+    'diz onde procurou o computador',
+    /Procurei em [\d.]+/.test(await phone.locator('#aviso-texto').innerText()),
+  )
+  await phone.screenshot({ path: OUT + '/7-sem-resposta.png' })
+
+  // O aviso do firewall na tela (só o Windows dá esse estado; aqui ele vem de mentira).
+  await app.evaluate(
+    ({ BrowserWindow }, state) => {
+      BrowserWindow.getAllWindows()[0].webContents.send('transfer:event', state)
+    },
+    {
+      ...(await page.evaluate(() => window.api.transfer.state())),
+      active: true,
+      url,
+      firewall: 'blocked',
+      reached: false,
+    },
+  )
+  await tool.getByRole('alert').getByRole('button', { name: 'Liberar' }).waitFor()
+  await page.waitForTimeout(200)
+  await page.screenshot({ path: OUT + '/8-firewall.png' })
+  ok('avisa quando o firewall barra', true)
+
   console.log('erros:', JSON.stringify(errors))
   ok('sem erros na página', errors.length === 0)
   await browser.close()

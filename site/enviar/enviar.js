@@ -75,6 +75,16 @@
     notice('Conexão encerrada', 'O computador fechou o link, abriu em outro aparelho ou saiu da rede.', true)
   }
 
+  /** O computador chegou a responder algum pedido? Separa "não acha" de "acha, mas não fecha". */
+  async function heard(peer) {
+    try {
+      const stats = await peer.getStats()
+      return [...stats.values()].some((s) => s.type === 'candidate-pair' && s.responsesReceived > 0)
+    } catch {
+      return false
+    }
+  }
+
   async function connect() {
     const current = ++attempt
     const stale = () => current !== attempt
@@ -84,15 +94,25 @@
     if (!('RTCPeerConnection' in window))
       return notice('Navegador sem suporte', 'Abra o link no Chrome, no Safari ou no Edge.', false)
     notice('Conectando…', 'Procurando o computador na sua rede.', false)
-    const failed = () => {
+    const failed = async () => {
       if (stale()) return
-      attempt++
+      const now = ++attempt
+      clearTimeout(timer)
+      const answered = await heard(pc)
+      if (now !== attempt) return
       drop()
-      notice(
-        'Não deu para conectar',
-        'Confira se os dois aparelhos estão no mesmo Wi-Fi e se o link ainda está aberto no computador. Se o navegador perguntar, permita o acesso à rede local.',
-        true,
-      )
+      if (answered)
+        notice(
+          'A conexão não completou',
+          'O computador respondeu, mas a conexão caiu no meio. Encerre o link no computador, abra outro e leia o QR code de novo.',
+          true,
+        )
+      else
+        notice(
+          'O computador não respondeu',
+          `Procurei em ${link.addresses.join(' e ')}. Confira se o link ainda está aberto e se a tela Transferir mostra um aviso do firewall. Os dois aparelhos precisam estar na mesma rede (a de convidados costuma isolar) e sem VPN.`,
+          true,
+        )
     }
     const timer = setTimeout(failed, 20000)
     try {
@@ -150,8 +170,7 @@
         ].join('\r\n'),
       })
     } catch {
-      clearTimeout(timer)
-      failed()
+      void failed()
     }
   }
 

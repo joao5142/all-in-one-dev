@@ -2,6 +2,7 @@ import path from 'node:path'
 import { app, clipboard, dialog, ipcMain, shell, type BrowserWindow } from 'electron'
 import { IPC } from '../../shared/ipc'
 import { TransferService } from '../services/transfer/transfer-service'
+import { allowInFirewall, readFirewall } from '../services/transfer/windows-firewall'
 
 interface Deps {
   getWindow: () => BrowserWindow | null
@@ -16,6 +17,7 @@ const text = (v: unknown): string => {
 export function registerTransferIpc({ getWindow }: Deps): void {
   const service = new TransferService({
     folder: () => path.join(app.getPath('downloads'), 'All in One Dev'),
+    firewall: { read: () => readFirewall(), allow: () => allowInFirewall() },
     onChange: (state) => {
       const win = getWindow()
       if (win && !win.isDestroyed()) win.webContents.send(IPC.transferEvent, state)
@@ -26,6 +28,8 @@ export function registerTransferIpc({ getWindow }: Deps): void {
   ipcMain.handle(IPC.transferState, () => service.state())
   ipcMain.handle(IPC.transferStart, () => service.start())
   ipcMain.handle(IPC.transferStop, () => service.stop())
+  ipcMain.handle(IPC.transferFirewall, () => service.checkFirewall())
+  ipcMain.handle(IPC.transferAllow, () => service.allowFirewall())
   ipcMain.handle(IPC.transferPick, async () => {
     const options = {
       title: 'Escolher arquivos para enviar',

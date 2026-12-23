@@ -119,6 +119,8 @@ export const IPC = {
   transferState: 'transfer:state',
   transferStart: 'transfer:start',
   transferStop: 'transfer:stop',
+  transferFirewall: 'transfer:firewall',
+  transferAllow: 'transfer:allow',
   transferPick: 'transfer:pick',
   transferDrop: 'transfer:drop',
   transferRemove: 'transfer:remove',
@@ -351,6 +353,10 @@ export interface DevSuiteApi {
     state(): Promise<TransferState>
     start(): Promise<void>
     stop(): Promise<void>
+    /** Confere de novo se o Firewall do Windows deixa o celular chegar. */
+    checkFirewall(): Promise<void>
+    /** Libera no Firewall do Windows (ele pergunta antes). */
+    allowFirewall(): Promise<void>
     /** Abre a janela de escolher arquivos. */
     pick(): Promise<{ added: number; skipped: string[] }>
     /** Arquivos arrastados ou colados (só objetos File de verdade têm caminho). */
