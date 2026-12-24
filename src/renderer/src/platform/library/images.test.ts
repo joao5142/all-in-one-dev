@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/api', () => ({ api: {} }))
 vi.mock('./library-store', () => ({ useLibrary: {} }))
-const { imageFolderFor, pastedName } = await import('./images')
+const { imageFolderFor, pastedName, pastedLabel } = await import('./images')
 
 describe('imagens das notas', () => {
   it('guarda onde o cofre já guarda; sem nenhuma, em anexos ao lado da nota', () => {
@@ -25,5 +25,12 @@ describe('imagens das notas', () => {
     const now = new Date(2026, 11, 3, 9, 5, 7)
     expect(pastedName({ name: 'image.png', type: 'image/png' }, now)).toBe('Pasted image 20261203090507.png')
     expect(pastedName({ name: '', type: 'image/jpeg' }, now)).toBe('Pasted image 20261203090507.jpg')
+  })
+})
+
+describe('pastedLabel', () => {
+  it('mostra a data do print e deixa os outros nomes como estão', () => {
+    expect(pastedLabel('Pasted image 20261223233245.png')).toBe('Print 23/12/2026 23:32')
+    expect(pastedLabel('logo.png')).toBeUndefined()
   })
 })

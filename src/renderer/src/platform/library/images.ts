@@ -34,6 +34,12 @@ export function pastedName(file: Pick<File, 'name' | 'type'>, now = new Date()):
   return `Pasted image ${stamp}.${ext}`
 }
 
+/** Numa lista, a data diz mais que "Pasted image 2026…", que corta e fica igual em todas. */
+export function pastedLabel(name: string): string | undefined {
+  const m = /^Pasted image (\d{4})(\d\d)(\d\d)(\d\d)(\d\d)\d\d\.\w+$/.exec(name)
+  return m ? `Print ${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]}` : undefined
+}
+
 /** Um print chega como "image.png"; um arquivo copiado ou arrastado tem nome próprio. */
 const isScreenshot = (file: File): boolean => !file.name || /^image\.\w+$/i.test(file.name)
 
@@ -48,7 +54,15 @@ export async function saveImages(area: LibraryArea, folder: string, images: File
       toast.error(errorMessage(err))
     }
   }
-  if (saved.length) await useLibrary.getState().refresh(area)
+  if (saved.length) {
+    await useLibrary.getState().refresh(area)
+    // Diz onde foi parar: o nome sozinho, no Markdown, não conta em que pasta está.
+    toast.action(
+      `${saved.length === 1 ? 'Imagem salva' : `${saved.length} imagens salvas`} em ${folder}`,
+      'Abrir pasta',
+      () => void api.library.reveal(area, saved[0]!),
+    )
+  }
   return saved
 }
 

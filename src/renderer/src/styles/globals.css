@@ -720,6 +720,21 @@ html.report-mode #root {
 .live-preview .cm-editor {
   height: 100%;
 }
+/* Os símbolos do Markdown abrem espaço aos poucos quando o cursor chega, em vez de pular. */
+.live-preview .cm-lp-symbol {
+  animation: symbol-in 0.14s ease-out;
+}
+@keyframes symbol-in {
+  from {
+    letter-spacing: -0.6em;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-preview .cm-lp-symbol {
+    animation: none;
+  }
+}
 .live-preview .cm-lp-h {
   font-weight: 700;
   line-height: 1.3;

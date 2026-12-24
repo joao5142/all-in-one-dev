@@ -112,7 +112,6 @@ function Group({ group, tools }: { group: MenuGroup; tools: ToolId[] }) {
             </>
           )}
         </span>
-        {closed && !compact && tools.includes('focus') && <TimerBadge />}
         <ChevronDown
           size={14}
           className={cn(
@@ -146,11 +145,9 @@ function HiddenTools() {
         )}
       >
         <EyeOff size={17} strokeWidth={1.8} />
-        <span className={compact ? 'sr-only' : 'flex-1'}>
+        <span className={compact ? 'sr-only' : 'min-w-0 flex-1 truncate'}>
           {hidden.length} {hidden.length === 1 ? 'escondido' : 'escondidos'}
         </span>
-        {/* Com o Foco escondido, a contagem continua à vista aqui. */}
-        {hidden.includes('focus') && !compact && <TimerBadge />}
         {!compact && <ChevronDown size={14} className={cn('transition-transform', open && 'rotate-180')} />}
       </button>
       {open &&
@@ -252,7 +249,7 @@ function NavItem({ tool, group }: { tool: ToolDef; group?: string }) {
   )
 }
 
-/** O tempo do foco aparece no menu enquanto roda (antes ficava na barra do topo). */
+/** O tempo do foco, só ao lado do nome dele: longe do nome, o número não diz de que é. */
 function TimerBadge() {
   const compact = useContext(Compact)
   const status = useTimer((s) => s.status)
@@ -302,7 +299,7 @@ function BackupLine() {
       )}
     >
       <span className={cn('h-1.5 w-1.5 flex-none rounded-full', tone)} />
-      <span className={compact ? 'sr-only' : undefined}>{text}</span>
+      <span className={compact ? 'sr-only' : 'min-w-0 truncate'}>{text}</span>
     </button>
   )
 }

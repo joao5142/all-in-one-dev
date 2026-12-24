@@ -22,6 +22,13 @@ const root = folder('', [
 const md = (n: LibraryNode) => (n.kind === 'folder' ? n.path !== 'Fotos' : n.name.endsWith('.md'))
 
 describe('árvore de pastas', () => {
+  it('mostra a imagem sem contar', () => {
+    const isImage = (n: string) => n.endsWith('.png')
+    const { counts, files } = treeView(root, () => true, null, isImage)
+    expect([...files].some(isImage)).toBe(true)
+    expect(counts.get('')).toBe([...files].filter((f) => !isImage(f)).length)
+  })
+
   it('conta o que há dentro, com as subpastas, e mostra pasta vazia', () => {
     const { counts, files } = treeView(root, md, null)
     expect(Object.fromEntries(counts)).toEqual({ '': 3, Coopanest: 2, 'Coopanest/Seeds': 1, Teste: 0 })

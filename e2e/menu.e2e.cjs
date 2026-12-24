@@ -97,12 +97,18 @@ const launch = async () => {
   await page.getByRole('heading', { name: 'XML', exact: true, level: 1 }).waitFor({ timeout: 10000 })
   ok('o Ctrl K abre a tela escondida', true)
 
-  // Foco escondido não volta, nem rodando nem pausado; a contagem fica na linha dos escondidos
+  // Foco escondido não volta, nem rodando nem pausado, e a linha dos escondidos não mostra o tempo
   await page.keyboard.press('Control+k')
   await page.getByRole('textbox', { name: 'Buscar' }).fill('foco de 15')
   await page.keyboard.press('Enter')
   const hiddenLine = nav.getByRole('button', { name: /^6 escondidos/ })
-  await hiddenLine.getByText(/^1[45]:\d\d$/).waitFor()
+  await page
+    .locator('div[data-tool="focus"]')
+    .getByText(/^1[45]:\d\d$/)
+    .first()
+    .waitFor()
+  const line = await hiddenLine.innerText()
+  ok('a linha dos escondidos não mostra o tempo', line.trim() === '6 escondidos', line)
   ok('com o tempo rodando, o Foco continua escondido', (await item('focus').count()) === 0)
   await page.screenshot({ path: OUT + '/4b-foco-escondido.png' })
 

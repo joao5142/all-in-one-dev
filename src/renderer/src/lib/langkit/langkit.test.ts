@@ -5,6 +5,12 @@ describe('langkit', () => {
   it('detecta a linguagem pelo conteúdo e pela extensão', () => {
     expect(detectLanguage('{"a": 1}')).toBe('json')
     expect(detectLanguage('select * from pedidos where id = 1')).toBe('sql')
+    // Um script que começa explicando em prosa e só depois tem o primeiro comando
+    expect(
+      detectLanguage(
+        '-- Travas (a trava é nula); let it be\n\nSET NAMES utf8mb4;\nINSERT INTO a (b) VALUES (1);',
+      ),
+    ).toBe('sql')
     expect(detectLanguage('<?xml version="1.0"?><a/>')).toBe('xml')
     expect(langFromFilename('consulta.SQL')).toBe('sql')
   })

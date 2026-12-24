@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { ResizablePane } from '@/components/ui/ResizablePane'
 import { useLayout, usePaneVisible } from '@/components/ui/layout-store'
 import { PaneToggle } from '@/components/ui/PaneToggle'
-import { FilePlus2, FileText, FolderOpen, Pencil, Plus, Search } from 'lucide-react'
+import { FilePlus2, FileText, FolderOpen, Image as ImageIcon, Pencil, Plus, Search } from 'lucide-react'
 import { IMAGE_EXTENSIONS, baseName, parentOf, validateName, type LibraryEntry } from '@shared/library'
 import { useNav } from '@/app/nav-store'
 import { CodeEditor } from '@/components/editor/CodeEditor'
@@ -13,7 +13,14 @@ import { Button } from '@/components/ui/Button'
 import { openContextMenu, type MenuEntry } from '@/components/ui/context-menu'
 import { prompt } from '@/components/ui/dialogs'
 import { PageHeader } from '@/components/ui/PageHeader'
-import { imageFolderFor, readClipboard, saveImages, useImageDrop } from '@/platform/library/images'
+import {
+  imageFolderFor,
+  isImageFile,
+  pastedLabel,
+  readClipboard,
+  saveImages,
+  useImageDrop,
+} from '@/platform/library/images'
 import { LibraryTree } from '@/platform/library/LibraryTree'
 import { useLibrary } from '@/platform/library/library-store'
 import { useOpenRequest } from '@/platform/library/useOpenRequest'
@@ -26,10 +33,12 @@ import { useWiki } from './wiki-store'
 import { flatten, search, isNote, titleOf } from './wiki-search'
 import { AREA, resolveImage, followLink } from './wiki-links'
 import { ModeSwitch, TabBar, Crumbs, Welcome } from './components/Chrome'
+import { ImagePreview } from './components/ImagePreview'
 import { NoteReader } from './components/NoteReader'
 import { SidePanel, SearchResults } from './components/SidePanel'
 
 const AUTOSAVE_MS = 600
+const inTree = (name: string): boolean => isNote(name) || isImageFile(name)
 
 /** Wiki: o cofre do Obsidian dentro do app (pastas, abas, links, imagens e Mermaid). */
 export function WikiTool() {
@@ -38,6 +47,7 @@ export function WikiTool() {
   const tree = useLibrary((s) => s.trees[AREA])
   const [entries, setEntries] = useState<LibraryEntry[]>([])
   const [query, setQuery] = useState('')
+  const [preview, setPreview] = useState<string | null>(null)
 
   const files = useMemo(() => flatten(tree), [tree])
 
@@ -241,12 +251,14 @@ export function WikiTool() {
                 area={AREA}
                 title="Cofres"
                 rootLabel="Wiki"
-                fileFilter={isNote}
+                fileFilter={inTree}
+                uncounted={isImageFile}
                 activeFile={active}
-                onOpenFile={(p) => void useWiki.getState().open(p)}
+                onOpenFile={(p) => (isImageFile(p) ? setPreview(p) : void useWiki.getState().open(p))}
                 newFile={{ label: 'Nova nota', defaultName: 'Nova nota.md', content: '' }}
                 importFilters={[{ name: 'Markdown', extensions: ['md'] }]}
-                fileIcon={() => <FileText size={14} />}
+                fileRow={(n) => ({ label: pastedLabel(n.name), hint: n.name })}
+                fileIcon={(n) => (isImageFile(n) ? <ImageIcon size={14} /> : <FileText size={14} />)}
                 className="flex-1"
               />
             )}
@@ -308,6 +320,21 @@ export function WikiTool() {
           )}
         </div>
       </div>
+      {preview && (
+        <ImagePreview
+          key={preview}
+          path={preview}
+          onClose={() => setPreview(null)}
+          onInsert={
+            active
+              ? () => {
+                  setPreview(null)
+                  embed([preview])
+                }
+              : undefined
+          }
+        />
+      )}
     </div>
   )
 }
