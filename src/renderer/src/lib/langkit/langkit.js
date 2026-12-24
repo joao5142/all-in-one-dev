@@ -238,8 +238,29 @@ const shellRules = [
   { re: /(?<=^[ \t]*(?:\$[ \t]+)?|(?:&&|\|\||[|;])[ \t]*)[\w./~][\w./~-]*/, cls: 'tok-func' },
   { re: /(?<![\w-])--?[A-Za-z][\w-]*/, cls: 'tok-keyword' },
   { re: /https?:\/\/[^\s"']+/, cls: 'tok-tag' },
-  { re: /(?<![\w.])\d+(?:[.:]\d+)*(?![\w])/, cls: 'tok-number' },
+  { re: /(?<![\w.])v?\d+(?:[.:]\d+)*(?![\w])/, cls: 'tok-number' },
   { re: /&&|\|\||[|;\\]/, cls: 'tok-punct' },
+];
+
+// Expressão regular solta, consulta do CloudWatch Logs e teclas de atalho (usadas nos snippets).
+const regexRules = [
+  { re: /\\[\s\S]/, cls: 'tok-tag' },
+  { re: /\((?:\?(?:<?[=!]|:|<\w+>))?|[)[\]]/, cls: 'tok-cmd' },
+  { re: /[+*?^$|]|\{\d+(?:,\d*)?\}/, cls: 'tok-number' },
+];
+const logsRules = [
+  { re: /#[^\n]*/, cls: 'tok-comment' },
+  { re: /"(?:\\.|[^"\\\n])*"|'[^'\n]*'|(?<=(?:like|=~)\s+)\/(?:\\.|[^/\\\n])+\//, cls: 'tok-string' },
+  { re: /@\w+/, cls: 'tok-attr' },
+  { re: /(?<![\w@.])(?:source|fields|filter|sort|stats|limit|parse|display|dedup)(?!\w)/, cls: 'tok-cmd' },
+  { re: /(?<![\w@.])(?:like|not|in|and|or|by|as|asc|desc)(?!\w)/, cls: 'tok-keyword' },
+  { re: /(?<![\w.])\d+(?:\.\d+)?(?!\w)/, cls: 'tok-number' },
+  { re: /\|/, cls: 'tok-punct' },
+];
+const keysRules = [
+  { re: /\([^)\n]*\)/, cls: 'tok-comment' },
+  { re: /[^\s+]+/, cls: 'tok-kbd' },
+  { re: /\+/, cls: 'tok-punct' },
 ];
 
 const highlighters = {};
@@ -257,6 +278,9 @@ function getHighlighter(lang) {
     case 'markdown': h = buildHighlighter(mdRules, 'gm'); break;
     case 'mermaid': h = buildHighlighter(mermaidRules, 'gm'); break;
     case 'shell': h = buildHighlighter(shellRules, 'gm'); break;
+    case 'regex': h = buildHighlighter(regexRules, 'g'); break;
+    case 'logs': h = buildHighlighter(logsRules, 'gi'); break;
+    case 'keys': h = buildHighlighter(keysRules, 'g'); break;
     default: h = esc;
   }
   highlighters[lang] = h;

@@ -332,6 +332,74 @@
   color: rgb(var(--syn-attr));
 }
 
+/* ---------- Snippets: cada tipo com a sua cor ---------- */
+.snip {
+  --snip: var(--snip-base);
+  --snip-tint: 9%;
+  --snip-fill: #fbe6ac;
+}
+[data-theme='grafite'] .snip,
+[data-theme='meia-noite'] .snip {
+  --snip: color-mix(in srgb, var(--snip-base) 48%, white);
+  --snip-tint: 17%;
+  --snip-fill: rgb(251 191 36 / 0.24);
+}
+.snip-git {
+  --snip-base: #c2410c;
+}
+.snip-docker {
+  --snip-base: #0369a1;
+}
+.snip-sql {
+  --snip-base: #1d4ed8;
+}
+.snip-aws {
+  --snip-base: #a16207;
+}
+.snip-node {
+  --snip-base: #15803d;
+}
+.snip-shell {
+  --snip-base: #0f766e;
+}
+.snip-regex {
+  --snip-base: #be185d;
+}
+.snip-css {
+  --snip-base: #7e22ce;
+}
+.snip-keys {
+  --snip-base: #4f46e5;
+}
+.snip-code {
+  --snip-base: #59606c;
+}
+.snip-head {
+  background: color-mix(in srgb, var(--snip) var(--snip-tint), rgb(var(--surface-1)));
+}
+/* O que diz de que assunto é o código leva a cor do tipo: o comando, a cláusula, o seletor. */
+.snip .tok-cmd,
+.snip-lang-shell .tok-func,
+.snip-lang-sql .tok-keyword,
+.snip-lang-css .tok-tag {
+  color: var(--snip);
+  font-weight: 600;
+}
+.snip .tok-kbd {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--snip) 13%, transparent);
+  color: var(--snip);
+  font-weight: 600;
+}
+.snip .tok-fill {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--snip-fill);
+  color: rgb(var(--ink));
+  font-weight: 500;
+}
+
 /* ---------- Diff por linha (langkit.createLineDiff) ---------- */
 .ldiff {
   font-family: 'JetBrains Mono Variable', Consolas, monospace;
