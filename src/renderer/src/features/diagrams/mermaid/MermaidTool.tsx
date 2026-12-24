@@ -163,6 +163,7 @@ export function MermaidTool({ active }: { active: boolean }) {
               defaultSize={440}
               min={240}
               max={1100}
+              rest={500}
               className="flex flex-col border-r border-line"
             >
               <CodeEditor

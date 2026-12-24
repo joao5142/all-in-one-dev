@@ -128,7 +128,7 @@ function Section({ info, children }: { info: SectionInfo; children: ReactNode })
         <h2 className="font-semibold">{info.label}</h2>
         <p className="mt-0.5 text-xs text-ink-muted">{info.description}</p>
       </div>
-      <div className="min-w-[320px] flex-1">{children}</div>
+      <div className="min-w-[300px] flex-1">{children}</div>
     </section>
   )
 }
@@ -191,7 +191,7 @@ function TextSize() {
         <div
           role="radiogroup"
           aria-labelledby="text-size-label"
-          className="flex overflow-hidden rounded-lg border border-line"
+          className="flex min-w-0 overflow-hidden rounded-lg border border-line"
         >
           {TEXT_SCALES.map((s) => (
             <button
@@ -201,7 +201,7 @@ function TextSize() {
               aria-checked={s === current}
               onClick={() => setTextScale(s)}
               className={cn(
-                'h-7 min-w-[46px] px-1.5 font-mono text-xs tabular-nums',
+                'h-7 min-w-[38px] flex-1 px-1 font-mono text-xs tabular-nums xl:min-w-[46px]',
                 s === current
                   ? 'bg-accent font-semibold text-on-accent'
                   : 'text-ink-muted hover:bg-surface-2 hover:text-ink',

@@ -375,6 +375,7 @@ export function HttpTool() {
               defaultSize={430}
               min={300}
               max={900}
+              rest={600}
               className="flex flex-col gap-3 border-l border-line p-4"
             >
               <ResponsePanel
