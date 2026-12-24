@@ -454,16 +454,12 @@ async function capture(theme, themeLabel) {
   if (want('wiki')) {
     await nav(page, 'Wiki')
     await wait(600)
-    await page
-      .locator('[data-tool="wiki"] button:visible', { hasText: /^loja$/ })
-      .first()
-      .click()
-      .catch(() => {})
-    await wait(300)
-    await page
-      .locator('[data-tool="wiki"] button:visible', { hasText: 'Arquitetura da loja' })
-      .first()
-      .click()
+    const note = page.locator('[data-tool="wiki"] button:visible', { hasText: 'Arquitetura da loja' }).first()
+    if (!(await note.isVisible())) {
+      await page.locator('[data-tool="wiki"] button:visible', { hasText: /^loja/i }).first().click() // prettier-ignore
+      await wait(300)
+    }
+    await note.click()
     await wait(2000)
     await shot(page, '05-wiki')
   }
@@ -562,12 +558,10 @@ async function capture(theme, themeLabel) {
       .click()
       .catch(() => {})
     await wait(300)
-    await page
-      .locator(H + 'button:visible', { hasText: /^loja$/ })
-      .first()
-      .click()
-      .catch(() => {})
-    await wait(300)
+    if (!(await page.locator(H + 'button:visible', { hasText: 'pedidos.http' }).count())) {
+      await page.locator(H + 'button:visible', { hasText: /^loja/i }).first().click() // prettier-ignore
+      await wait(300)
+    }
     await page
       .locator(H + 'button:visible', { hasText: 'pedidos.http' })
       .first()

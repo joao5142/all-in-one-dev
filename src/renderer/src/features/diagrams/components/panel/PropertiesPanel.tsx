@@ -73,6 +73,7 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({ selectedId, on
       defaultSize={320}
       min={260}
       max={600}
+      rest={640}
       className="bg-surface-1 border-l border-line flex flex-col h-full"
     >
       <div className="flex items-center justify-between px-3 py-2 border-b border-line">

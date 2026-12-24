@@ -11,6 +11,8 @@ interface ResizablePaneProps {
   defaultSize: number
   min?: number
   max?: number
+  /** Quanto o conteúdo ao lado precisa ter (px): numa janela estreita, o painel cede até `min`. */
+  rest?: number
   /** Nome para leitores de tela, ex.: "pastas". */
   label: string
   /** Classes do conteúdo (flex, bordas, rolagem). */
@@ -34,6 +36,7 @@ export function ResizablePane({
   defaultSize,
   min = 160,
   max = 720,
+  rest = 360,
   label,
   className,
   outerClassName,
@@ -49,7 +52,7 @@ export function ResizablePane({
     <Tag
       aria-label={ariaLabel}
       className={cn('relative flex-none', outerClassName)}
-      style={{ ...style, width: size }}
+      style={{ ...style, width: size, minWidth: min, maxWidth: `calc(100% - ${rest}px)` }}
     >
       <div className={cn('h-full w-full', className)}>{children}</div>
       <ResizeHandle id={id} label={label} side={side} size={size} min={min} max={max} />

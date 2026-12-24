@@ -217,6 +217,7 @@ export function SqlTool() {
           defaultSize={260}
           min={200}
           max={480}
+          rest={agentOpen ? 700 : 400}
           className="flex flex-col border-r border-line"
         >
           <ConnectionsTree
@@ -291,7 +292,7 @@ export function SqlTool() {
                 className="h-full"
               />
             </div>
-            <div className="flex flex-none items-center gap-3 border-b border-line bg-surface-1/60 px-3 py-1 font-mono text-[11px] text-ink-faint">
+            <div className="flex flex-none items-center gap-3 overflow-hidden whitespace-nowrap border-b border-line bg-surface-1/60 px-3 py-1 font-mono text-[11px] text-ink-faint">
               <span>
                 Ln {cursor[0]}, Col {cursor[1]}
               </span>
@@ -333,6 +334,7 @@ export function SqlTool() {
             defaultSize={360}
             min={300}
             max={640}
+            rest={600}
             className="flex flex-col border-l border-line"
           >
             <AgentPanel
