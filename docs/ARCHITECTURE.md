@@ -199,6 +199,7 @@ Ver [SQL.md](SQL.md). Resumo: `shared/sql.ts` (tipos, leitor de SQL que separa c
 
 - `components/editor/live-preview.ts` é o modo Editar da Wiki e do Docs. As cores dos blocos de código saem de `languages.ts` (as linguagens menos comuns são carregadas só quando uma nota usa), e `code-blocks.ts` põe a linguagem e o botão de copiar, no editor e na leitura.
 - `components/editor/text-menu.tsx` é o menu do botão direito; os comandos ficam em `markdown-commands.ts`. Com o editor em foco, `Ctrl+B` é negrito; fora dele, esconde as pastas.
+- Nas Notas, o arquivo decide o editor: `.md` usa o mesmo Live Preview da Wiki; o resto usa `NoteTextEditor.tsx`, que troca entre texto comum e código sem recriar o editor. O tipo de um `.txt` vem de `guessNoteType` (na dúvida, texto) e pode ser trocado na barra de baixo. O que é título, data ou comando é decidido em `lib/note-text.ts` (puro, com testes); `note-colors.ts` só pinta, e o arquivo não muda.
 - Imagem colada ou arrastada: `platform/library/images.ts`. Na Wiki ela vai para a pasta do cofre que já tem mais imagens (a que o Obsidian usa), com o nome que ele daria, e entra como `![[nome]]`. Em Docs e Notas, vai para `anexos/` ao lado do arquivo.
 
 ## Mermaid

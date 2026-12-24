@@ -1,4 +1,5 @@
 import { extOf, stripExt, type LibraryEntry } from '@shared/library'
+import { guessTextLanguage } from '@/components/editor/languages'
 import { localDay } from '@/lib/time'
 
 export const NOTE_EXTENSIONS = [
@@ -29,6 +30,58 @@ export function noteKind(name: string): NoteKind {
   if (ext === 'md' || ext === 'markdown') return 'markdown'
   if (ext === 'txt' || ext === '') return 'text'
   return 'code'
+}
+
+/** O que uma nota .txt pode ser, na ordem do menu. */
+export const NOTE_TYPES: Array<[string, string]> = [
+  ['text', 'Texto'],
+  ['sql', 'SQL'],
+  ['shell', 'Comandos'],
+  ['json', 'JSON'],
+  ['javascript', 'JavaScript'],
+  ['typescript', 'TypeScript'],
+  ['python', 'Python'],
+  ['yaml', 'YAML'],
+  ['xml', 'XML'],
+  ['html', 'HTML'],
+  ['css', 'CSS'],
+]
+
+const SQL_LINE =
+  /^\s*(?:select|from|where|(?:inner|left|right)\s+join|join|and|or|on|order\s+by|group\s+by|having|limit|union|insert|values|update|set|delete|create|alter|drop|begin|commit|--)(?![\p{L}\d_])/iu
+const CODE_LINE = /[;{}([,]\s*$|^\s*(?:\/\/|\/\*|\*|[}\])])|=>/
+
+/**
+ * Tipo de uma nota .txt pelo conteúdo. Na dúvida é texto: anotação com um comando ou um
+ * "nome: valor" no meio continua com cara de anotação.
+ */
+export function guessNoteType(text: string): string {
+  const lines = text.split('\n').filter((l) => l.trim())
+  if (!lines.length) return 'text'
+  const share = (test: (l: string) => boolean) => lines.filter(test).length / lines.length
+  if (lines.length >= 3 && share((l) => SQL_LINE.test(l)) >= 0.35) return 'sql'
+  const guess = guessTextLanguage(text)
+  switch (guess) {
+    case 'json':
+      return /"[^"\n]*"\s*:/.test(text) || /^\s*\[\s*["{[\d]/.test(text) ? guess : 'text'
+    case 'javascript':
+    case 'typescript':
+    case 'css':
+      return share((l) => CODE_LINE.test(l)) >= 0.3 ? guess : 'text'
+    case 'yaml':
+      // "Contato: Ana" também tem dois-pontos; YAML de verdade tem chaves simples e níveis.
+      return /^\s*[\w.-]+:\s*$/m.test(text) &&
+        /^ {2,}(?:- |[\w.-]+:)/m.test(text) &&
+        share((l) => /^\s*(?:#|- |[\w.-]+:(?:\s|$)|---)/.test(l)) >= 0.85
+        ? guess
+        : 'text'
+    case 'shell':
+      return guessTextLanguage(text, lines.length * 0.6) === 'shell' ? guess : 'text'
+    case 'markdown':
+      return 'text'
+    default:
+      return guess
+  }
 }
 
 /** Nome na lista: sem ".md" nem ".txt", que não dizem nada; nas de código, a extensão importa. */

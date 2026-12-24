@@ -878,6 +878,108 @@ html.report-mode #root {
   font-size: 12px;
 }
 
+/* ---------- Notas ---------- */
+/* A linha do cursor: um traço ao lado, sem faixa por trás do texto. */
+.note-live .cm-line-now,
+.note-text .cm-line-now {
+  position: relative;
+}
+.note-live .cm-focused .cm-line-now::before,
+.note-text .cm-focused .cm-line-now::before,
+.note-text .cm-lineNumbers .cm-activeLineGutter::after {
+  content: '';
+  position: absolute;
+  top: 0.4em;
+  left: -18px;
+  width: 3px;
+  height: 1em;
+  border-radius: 2px;
+  background: rgb(var(--hue));
+}
+.note-live .cm-lp-h.cm-line-now::before {
+  top: 0.65em;
+}
+.note-text .cm-lineNumbers .cm-activeLineGutter {
+  position: relative;
+}
+.note-text .cm-lineNumbers .cm-activeLineGutter::after {
+  left: auto;
+  right: 0;
+}
+.note-live .cm-lp-h {
+  color: rgb(var(--hue));
+}
+.note-live .cm-lp-code {
+  background: rgb(var(--syn-attr) / 0.11);
+  color: rgb(var(--syn-attr));
+}
+.note-live .cm-lp-link {
+  color: rgb(var(--syn-tag));
+  text-decoration-color: rgb(var(--syn-tag) / 0.4);
+}
+.note-live .cm-lp-bullet,
+.note-live .cm-lp-number,
+.note-live .cm-lp-number span,
+.cm-nt-marker {
+  color: rgb(var(--hue));
+  font-weight: 600;
+}
+.cm-nt-title,
+.cm-nt-title span {
+  color: rgb(var(--hue));
+  font-weight: 600;
+}
+.cm-nt-first {
+  font-size: 1.13em;
+}
+.cm-nt-tag,
+.cm-nt-tag span {
+  color: rgb(var(--syn-number));
+  font-weight: 600;
+}
+.cm-nt-rule {
+  display: inline-block;
+  width: min(100%, 600px);
+  border-top: 1px solid rgb(var(--hue) / 0.4);
+  vertical-align: middle;
+}
+.cm-nt-name {
+  color: rgb(var(--ink-muted));
+}
+.cm-nt-link {
+  color: rgb(var(--syn-tag));
+  text-decoration: underline;
+  text-decoration-color: rgb(var(--syn-tag) / 0.4);
+  text-underline-offset: 3px;
+}
+.cm-nt-date {
+  color: rgb(var(--syn-attr));
+  font-weight: 500;
+}
+.cm-nt-money {
+  color: rgb(var(--syn-string));
+  font-weight: 500;
+}
+.cm-nt-phone {
+  color: rgb(var(--syn-key));
+  font-weight: 500;
+}
+.cm-nt-command {
+  font-family: 'JetBrains Mono Variable', Consolas, monospace;
+  font-size: 0.88em;
+}
+.cm-nt-bin,
+.cm-nt-call,
+.cm-nt-call span {
+  color: rgb(var(--syn-key));
+}
+.cm-nt-bin {
+  font-weight: 600;
+}
+.cm-nt-flag {
+  color: rgb(var(--syn-attr));
+}
+
 /* Arrastando a borda de um painel: o cursor fica de redimensionar e nada é selecionado. */
 body.is-resizing,
 body.is-resizing * {

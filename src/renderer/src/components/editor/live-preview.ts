@@ -294,7 +294,7 @@ function build(state: EditorState, opts: LivePreviewOptions, focused: boolean): 
           if (/^[-*+]$/.test(text) && !touched(from, task ? to + 4 : to)) {
             if (task) decos.push(hide.range(from, to + 1))
             else decos.push(Decoration.replace({ widget: new BulletWidget() }).range(from, to))
-          }
+          } else if (/\d/.test(text)) decos.push(mark('cm-lp-number').range(from, to))
           return
         }
         case 'TaskMarker': {
