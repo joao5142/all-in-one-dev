@@ -115,6 +115,32 @@ Fim.
   )
   ok('a imagem aparece na hora', (await editor.locator('.cm-lp-image img[src^="data:"]').count()) === 2)
 
+  // Os símbolos só abrem no trecho clicado, e só ao soltar o mouse
+  const symbols = () => editor.locator('.cm-lp-symbol').allInnerTexts()
+  await editor.getByText('Fim.').click()
+  ok('longe do negrito, sem símbolos', (await symbols()).length === 0, (await symbols()).join())
+  await editor.getByText('Setar no').click({ position: { x: 12, y: 8 } })
+  ok('na mesma linha, o negrito continua formatado', (await symbols()).length === 0, (await symbols()).join())
+  const bold = await editor.getByText('eas.json').boundingBox()
+  await page.mouse.move(bold.x + 20, bold.y + 8)
+  await page.mouse.down()
+  await page.waitForTimeout(150)
+  ok('nada se mexe com o mouse apertado', (await symbols()).length === 0 && (await editor.getByText('eas.json').boundingBox()).x === bold.x) // prettier-ignore
+  await page.mouse.up()
+  await page.waitForTimeout(250)
+  ok('ao soltar, os asteriscos aparecem', (await symbols()).join() === '**,**', (await symbols()).join())
+  await page.evaluate(() => {
+    window.__anim = 0
+    document.addEventListener('animationstart', (e) => e.animationName === 'symbol-in' && window.__anim++)
+  })
+  await page.keyboard.type('ab')
+  await page.keyboard.press('Backspace')
+  await page.keyboard.press('Backspace')
+  await page.waitForTimeout(200)
+  ok('digitar não pisca', (await page.evaluate(() => window.__anim)) === 0)
+  await editor.getByText('Cadastrar').click()
+  ok('escrever na tarefa mantém a caixa', (await editor.locator('.cm-lp-task').count()) === 1)
+
   // A seleção acompanha o texto: não passa da caixa do código
   await editor.locator('.cm-lp-codeblock').nth(1).click()
   await page.keyboard.press('Control+a')

@@ -1,6 +1,6 @@
 import type { EditorState } from '@codemirror/state'
 import { StateEffect, StateField, type Extension, type Range, type Text } from '@codemirror/state'
-import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view'
+import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet } from '@codemirror/view'
 import { ensureSyntaxTree, HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { tags as t } from '@lezer/highlight'
 import { copyText } from '@/lib/clipboard'
@@ -179,6 +179,7 @@ function missing(text: string): HTMLElement {
 // ------------------------------------------------------------- decorações
 
 const hide = Decoration.replace({})
+const revealed = Decoration.mark({ class: 'cm-lp-symbol' })
 const line = (cls: string) => Decoration.line({ class: cls })
 const mark = (cls: string, attrs?: Record<string, string>) =>
   Decoration.mark({ class: cls, attributes: attrs })
@@ -205,7 +206,14 @@ function build(state: EditorState, opts: LivePreviewOptions, focused: boolean): 
     for (let n = a; n <= b; n++) if (active.has(n)) return true
     return false
   }
+  /** O cursor (ou a seleção) encosta neste trecho? Como no Obsidian, só ele mostra os símbolos. */
+  const touched = (from: number, to: number) =>
+    focused && state.selection.ranges.some((r) => r.from <= to && r.to >= from)
   const decos: Range<Decoration>[] = []
+  /** Um símbolo do Markdown: some longe do cursor e entra suave quando ele chega. */
+  const symbol = (from: number, to: number, shown: boolean) => {
+    if (to > from) decos.push((shown ? revealed : hide).range(from, to))
+  }
   const codeRanges: Array<[number, number]> = []
   const tree = ensureSyntaxTree(state, doc.length, 500)
   if (!tree) return Decoration.none
@@ -222,23 +230,18 @@ function build(state: EditorState, opts: LivePreviewOptions, focused: boolean): 
       }
       switch (name) {
         case 'HeaderMark': {
-          if (lineActive) return
-          const after = doc.sliceString(to, to + 1) === ' ' ? to + 1 : to
-          if (after > from) decos.push(hide.range(from, after))
+          symbol(from, doc.sliceString(to, to + 1) === ' ' ? to + 1 : to, lineActive)
           return
         }
         case 'EmphasisMark':
         case 'StrikethroughMark':
-          if (!lineActive) decos.push(hide.range(from, to))
+          symbol(from, to, touched(node.node.parent!.from, node.node.parent!.to))
           return
         case 'InlineCode':
           codeRanges.push([from, to])
           decos.push(mark('cm-lp-code').range(from, to))
-          if (!lineActive) {
-            const n = node.node
-            for (let c = n.firstChild; c; c = c.nextSibling)
-              if (c.name === 'CodeMark') decos.push(hide.range(c.from, c.to))
-          }
+          for (let c = node.node.firstChild; c; c = c.nextSibling)
+            if (c.name === 'CodeMark') symbol(c.from, c.to, touched(from, to))
           return false
         case 'Link': {
           // Aviso do Obsidian ("> [!info] Título"): some o [!tipo] e o título fica em negrito.
@@ -264,9 +267,9 @@ function build(state: EditorState, opts: LivePreviewOptions, focused: boolean): 
               ),
             )
           }
-          if (!lineActive && marks.length >= 2) {
-            decos.push(hide.range(from, marks[0].to))
-            decos.push(hide.range(marks[1].from, to))
+          if (marks.length >= 2) {
+            symbol(from, marks[0].to, touched(from, to))
+            symbol(marks[1].from, to, touched(from, to))
           }
           return false
         }
@@ -285,16 +288,17 @@ function build(state: EditorState, opts: LivePreviewOptions, focused: boolean): 
         }
         case 'ListMark': {
           const text = doc.sliceString(from, to)
-          if (!lineActive && /^[-*+]$/.test(text)) {
-            // Lista de tarefas: o marcador some, fica só a caixa.
-            const task = doc.sliceString(to, to + 4)
-            if (/^ \[[ xX]\]/.test(task)) decos.push(hide.range(from, to + 1))
+          // Lista de tarefas: o marcador some, fica só a caixa.
+          const task = /^ \[[ xX]\]/.test(doc.sliceString(to, to + 4))
+          // O marcador e a caixa ficam enquanto se escreve o item; só abrem com o cursor neles.
+          if (/^[-*+]$/.test(text) && !touched(from, task ? to + 4 : to)) {
+            if (task) decos.push(hide.range(from, to + 1))
             else decos.push(Decoration.replace({ widget: new BulletWidget() }).range(from, to))
           }
           return
         }
         case 'TaskMarker': {
-          if (lineActive) return
+          if (touched(doc.lineAt(from).from + /^\s*/.exec(doc.lineAt(from).text)![0].length, to)) return
           const checked = /x/i.test(doc.sliceString(from, to))
           decos.push(Decoration.replace({ widget: new CheckboxWidget(checked, from) }).range(from, to))
           if (checked) {
@@ -318,9 +322,7 @@ function build(state: EditorState, opts: LivePreviewOptions, focused: boolean): 
           return
         }
         case 'QuoteMark': {
-          if (lineActive) return
-          const after = doc.sliceString(to, to + 1) === ' ' ? to + 1 : to
-          decos.push(hide.range(from, after))
+          symbol(from, doc.sliceString(to, to + 1) === ' ' ? to + 1 : to, lineActive)
           return
         }
         case 'HorizontalRule':
@@ -372,7 +374,7 @@ function build(state: EditorState, opts: LivePreviewOptions, focused: boolean): 
     },
   })
 
-  wikiDecorations(doc, opts, active, codeRanges, decos)
+  wikiDecorations(doc, opts, active, codeRanges, decos, touched, symbol)
   return Decoration.set(decos, true)
 }
 
@@ -383,6 +385,8 @@ function wikiDecorations(
   active: Set<number>,
   code: Array<[number, number]>,
   decos: Range<Decoration>[],
+  touched: (from: number, to: number) => boolean,
+  symbol: (from: number, to: number, shown: boolean) => void,
 ) {
   const inCode = (pos: number) => code.some(([a, b]) => pos >= a && pos < b)
   for (let n = 1; n <= doc.lines; n++) {
@@ -415,20 +419,16 @@ function wikiDecorations(
           title: 'Ctrl+clique para abrir',
         }).range(labelFrom, to - 2),
       )
-      if (!lineActive) {
-        decos.push(hide.range(from, labelFrom))
-        decos.push(hide.range(to - 2, to))
-      }
+      symbol(from, labelFrom, touched(from, to))
+      symbol(to - 2, to, touched(from, to))
     }
     for (const m of l.text.matchAll(/==([^=\n]+)==/g)) {
       const from = l.from + m.index!
       if (inCode(from)) continue
       const to = from + m[0].length
       decos.push(mark('cm-lp-highlight').range(from + 2, to - 2))
-      if (!lineActive) {
-        decos.push(hide.range(from, from + 2))
-        decos.push(hide.range(to - 2, to))
-      }
+      symbol(from, from + 2, touched(from, to))
+      symbol(to - 2, to, touched(from, to))
     }
   }
 }
@@ -441,6 +441,34 @@ const focusField: StateField<boolean> = StateField.define<boolean>({
     for (const e of tr.effects) if (e.is(setFocus)) return e.value
     return v
   },
+})
+
+const setPressed = StateEffect.define<boolean>()
+/** Botão do mouse apertado: nada muda de lugar até soltar, ou o texto fugiria debaixo do ponteiro. */
+const pressedField: StateField<boolean> = StateField.define<boolean>({
+  create: () => false,
+  update: (v, tr) => {
+    for (const e of tr.effects) if (e.is(setPressed)) return e.value
+    return v
+  },
+})
+const pressTracker = ViewPlugin.define((view) => {
+  const release = () => {
+    if (view.state.field(pressedField)) view.dispatch({ effects: setPressed.of(false) })
+  }
+  const press = (e: MouseEvent) => {
+    if (e.button === 0) view.dispatch({ effects: setPressed.of(true) })
+  }
+  view.contentDOM.addEventListener('mousedown', press, true)
+  // Depois do editor, que ainda acerta a seleção ao soltar.
+  const events = ['mouseup', 'dragend', 'blur'] as const
+  for (const e of events) window.addEventListener(e, release)
+  return {
+    destroy: () => {
+      view.contentDOM.removeEventListener('mousedown', press, true)
+      for (const e of events) window.removeEventListener(e, release)
+    },
+  }
 })
 const focusTracker = EditorView.focusChangeEffect.of((_state, focusing) => setFocus.of(focusing))
 
@@ -475,6 +503,7 @@ export function livePreview(opts: LivePreviewOptions): Extension {
   const field = StateField.define<DecorationSet>({
     create: (state) => build(state, opts, false),
     update: (value, tr) => {
+      if (!tr.docChanged && tr.state.field(pressedField)) return value
       const focusChanged = tr.effects.length > 0
       if (!tr.docChanged && !tr.selection && !focusChanged && !tr.reconfigured) return value
       return build(tr.state, opts, tr.state.field(focusField))
@@ -483,6 +512,8 @@ export function livePreview(opts: LivePreviewOptions): Extension {
   })
   return [
     focusField,
+    pressedField,
+    pressTracker,
     focusTracker,
     field,
     syntaxHighlighting(highlight),
