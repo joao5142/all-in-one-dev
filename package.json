@@ -1,7 +1,7 @@
 {
   "name": "dev-suite",
   "productName": "All in One Dev",
-  "version": "1.8.1",
+  "version": "1.8.2",
   "description": "App desktop de produtividade para devs: horas, assistente de IA, notas, wiki, docs, foco, propostas, projetos, HTTP, SQL, código, XML e diagramas em um só lugar.",
   "main": "./out/main/index.js",
   "author": "João Paulo Ferreira Neto",
