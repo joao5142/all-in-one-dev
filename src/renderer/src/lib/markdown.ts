@@ -184,6 +184,8 @@ export function wireTaskCheckboxes(root: HTMLElement, onToggle: (index: number) 
     item.classList.add('md-task')
     const onClick = (e: Event) => {
       if (e.target !== box && (e.target as HTMLElement).closest('a, button')) return
+      // Acabou de selecionar um trecho para copiar: não é um clique.
+      if (e.target !== box && !(window.getSelection()?.isCollapsed ?? true)) return
       e.preventDefault()
       onToggle(index)
     }

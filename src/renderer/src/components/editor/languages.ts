@@ -1,4 +1,4 @@
-import { HighlightStyle, LanguageDescription, LanguageSupport, StreamLanguage } from '@codemirror/language'
+import { HighlightStyle, LanguageDescription, LanguageSupport, StreamLanguage, type StreamParser } from '@codemirror/language' // prettier-ignore
 import type { Extension } from '@codemirror/state'
 import { css } from '@codemirror/lang-css'
 import { html } from '@codemirror/lang-html'
@@ -155,20 +155,58 @@ const FENCE_LANGS: Record<string, () => LanguageSupport> = {
   sh: shell,
   bash: shell,
   shell: shell,
-  powershell: shell,
   cmd: shell,
-  dockerfile: shell,
+  bat: shell,
+  zsh: shell,
+  terminal: shell,
+  console: shell,
+  jsx: () => javascript({ jsx: true }),
+  tsx: () => javascript({ jsx: true, typescript: true }),
+  jsonc: json,
+  json5: json,
+  mysql: () => sql({ dialect: MySQL }),
+  postgres: () => sql({ dialect: PostgreSQL }),
+  sqlite: () => sql({ dialect: SQLite }),
   mermaid,
 }
 
+/** Outras linguagens dos blocos, carregadas só quando uma nota usa. */
+const LEGACY: Array<[string[], () => Promise<StreamParser<unknown>>]> = [
+  [['python', 'py'], () => import('@codemirror/legacy-modes/mode/python').then((m) => m.python)],
+  [['java'], () => import('@codemirror/legacy-modes/mode/clike').then((m) => m.java)],
+  [['kotlin', 'kt'], () => import('@codemirror/legacy-modes/mode/clike').then((m) => m.kotlin)],
+  [['csharp', 'cs', 'c#'], () => import('@codemirror/legacy-modes/mode/clike').then((m) => m.csharp)],
+  [['c', 'h'], () => import('@codemirror/legacy-modes/mode/clike').then((m) => m.c)],
+  [['cpp', 'c++'], () => import('@codemirror/legacy-modes/mode/clike').then((m) => m.cpp)],
+  [['dart'], () => import('@codemirror/legacy-modes/mode/clike').then((m) => m.dart)],
+  // Não há um analisador próprio: o de Java pega textos, comentários, números e palavras-chave.
+  [['php'], () => import('@codemirror/legacy-modes/mode/clike').then((m) => m.java)],
+  [['go'], () => import('@codemirror/legacy-modes/mode/go').then((m) => m.go)],
+  [['rust', 'rs'], () => import('@codemirror/legacy-modes/mode/rust').then((m) => m.rust)],
+  [['ruby', 'rb'], () => import('@codemirror/legacy-modes/mode/ruby').then((m) => m.ruby)],
+  [['swift'], () => import('@codemirror/legacy-modes/mode/swift').then((m) => m.swift)],
+  [['groovy', 'gradle'], () => import('@codemirror/legacy-modes/mode/groovy').then((m) => m.groovy)],
+  [['toml'], () => import('@codemirror/legacy-modes/mode/toml').then((m) => m.toml)],
+  [['env', 'ini', 'properties', 'dotenv'], () => import('@codemirror/legacy-modes/mode/properties').then((m) => m.properties)], // prettier-ignore
+  [['dockerfile', 'docker'], () => import('@codemirror/legacy-modes/mode/dockerfile').then((m) => m.dockerFile)], // prettier-ignore
+  [['powershell', 'ps1', 'ps'], () => import('@codemirror/legacy-modes/mode/powershell').then((m) => m.powerShell)], // prettier-ignore
+  [['nginx'], () => import('@codemirror/legacy-modes/mode/nginx').then((m) => m.nginx)],
+  [['diff', 'patch'], () => import('@codemirror/legacy-modes/mode/diff').then((m) => m.diff)],
+]
+
 /** Linguagem dos blocos ```lang dentro do Markdown. */
-const codeLanguages = Object.entries(FENCE_LANGS).map(([name, load]) =>
-  LanguageDescription.of({
-    name,
-    alias: [name],
-    load: async () => load(),
-  }),
-)
+export const codeLanguages = [
+  ...Object.entries(FENCE_LANGS).map(([name, load]) =>
+    LanguageDescription.of({ name, alias: [name], load: async () => load() }),
+  ),
+  ...LEGACY.map(([alias, load]) =>
+    LanguageDescription.of({
+      name: alias[0]!,
+      alias,
+      load: async () => new LanguageSupport(StreamLanguage.define(await load())),
+    }),
+  ),
+]
 
 /** SQL com o dialeto do banco e o autocomplete das tabelas e colunas. */
 export function sqlExtension(
@@ -230,8 +268,8 @@ export function guessTextLanguage(text: string, minCommands = 2): string {
   return commands >= Math.max(minCommands, lines.length * 0.25) ? 'shell' : 'text'
 }
 
-/** Cores do editor, tiradas das variáveis do tema (mudam com Papel, Grafite, Meia-noite). */
-export const codeHighlight = HighlightStyle.define([
+/** Cores de código, tiradas das variáveis do tema (mudam com Papel, Grafite, Meia-noite). */
+const CODE_COLORS = [
   { tag: [t.keyword, t.modifier, t.controlKeyword, t.operatorKeyword], color: 'rgb(var(--syn-keyword))' },
   { tag: [t.propertyName, t.definition(t.propertyName)], color: 'rgb(var(--syn-key))' },
   { tag: [t.string, t.special(t.string), t.regexp, t.character], color: 'rgb(var(--syn-string))' },
@@ -249,6 +287,13 @@ export const codeHighlight = HighlightStyle.define([
     color: 'rgb(var(--syn-key))',
   },
   { tag: [t.operator, t.punctuation, t.bracket, t.separator], color: 'rgb(var(--ink-muted))' },
+]
+
+/** Só o código dos blocos: no Live Preview, o texto da nota tem o estilo dele. */
+export const fenceHighlight = HighlightStyle.define(CODE_COLORS)
+
+export const codeHighlight = HighlightStyle.define([
+  ...CODE_COLORS,
   { tag: [t.meta, t.processingInstruction, t.documentMeta], color: 'rgb(var(--syn-comment))' },
   { tag: t.heading, fontWeight: '700', color: 'rgb(var(--syn-keyword))' },
   { tag: t.heading1, fontWeight: '700', color: 'rgb(var(--syn-keyword))' },

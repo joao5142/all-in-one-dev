@@ -195,6 +195,12 @@ Ver [SQL.md](SQL.md). Resumo: `shared/sql.ts` (tipos, leitor de SQL que separa c
 - `features/code/utils/` (com testes): gerador de senha, frase-senha, PIN e segredos (`password.ts`, sorteio com `crypto.getRandomValues` e rejeição para não ter viés), JWT, Base64, hash, timestamp, regex e comparação de `.env` só pelos nomes (`codecs.ts`), e leitura de cron (`cron.ts`).
 - Nada dessa aba é guardado: a senha vive só no estado da tela, e copiar agenda a limpeza da área de transferência em 30 s (se ela ainda tiver a senha).
 
+## Texto em Markdown (Wiki, Docs e Notas)
+
+- `components/editor/live-preview.ts` é o modo Editar da Wiki e do Docs. As cores dos blocos de código saem de `languages.ts` (as linguagens menos comuns são carregadas só quando uma nota usa), e `code-blocks.ts` põe a linguagem e o botão de copiar, no editor e na leitura.
+- `components/editor/text-menu.tsx` é o menu do botão direito; os comandos ficam em `markdown-commands.ts`. Com o editor em foco, `Ctrl+B` é negrito; fora dele, esconde as pastas.
+- Imagem colada ou arrastada: `platform/library/images.ts`. Na Wiki ela vai para a pasta do cofre que já tem mais imagens (a que o Obsidian usa), com o nome que ele daria, e entra como `![[nome]]`. Em Docs e Notas, vai para `anexos/` ao lado do arquivo.
+
 ## Mermaid
 
 - `lib/mermaid.ts` carrega o pacote `mermaid` (oficial) só na primeira vez, com `securityLevel: 'strict'` e as cores tiradas das variáveis do tema. As renderizações passam por uma fila (o Mermaid não aceita duas ao mesmo tempo).

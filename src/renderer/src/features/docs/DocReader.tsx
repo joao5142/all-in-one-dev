@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, type MouseEvent } from 'react'
+import { decorateCodeBlocks } from '@/components/editor/code-blocks'
 import { toggleTaskAt, wireTaskCheckboxes } from '@/lib/markdown'
 import { cn } from '@/lib/cn'
 import { renderMermaid } from '@/lib/mermaid'
@@ -37,6 +38,8 @@ export function DocReader({ path, body, files, onOpenDoc, className }: DocReader
       docs.setBody(toggleTaskAt(docs.body, i))
     })
 
+    const undecorate = decorateCodeBlocks(root)
+
     root.querySelectorAll<HTMLImageElement>('img').forEach((img) => {
       const raw = img.dataset.wikiSrc ?? img.getAttribute('src') ?? ''
       if (!raw || /^(https?:|data:|blob:)/i.test(raw)) return
@@ -60,6 +63,7 @@ export function DocReader({ path, body, files, onOpenDoc, className }: DocReader
     return () => {
       alive = false
       unwire()
+      undecorate()
     }
   }, [rendered, path, files])
 

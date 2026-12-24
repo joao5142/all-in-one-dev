@@ -39,7 +39,7 @@ describe('Wiki: Markdown do Obsidian', () => {
     expect(markdown).toContain('data-wiki-link="8-REVENUE" data-wiki-heading="Android app">o Android</a>')
     expect(markdown).toContain('<mark>importante</mark>')
     expect(markdown).toContain('`[[não é link]]`')
-    expect(markdown).toContain('> **Cuidado**')
+    expect(markdown).toContain('> <strong class="callout-title" data-callout="warn">Cuidado</strong>')
     expect(markdown).toContain('<div class="wiki-mermaid" data-index="0"></div>')
     expect(markdown).toContain('const a = "[[nada]]"')
     expect(mermaid).toEqual(['flowchart LR\n  A --> B\n'])
