@@ -115,6 +115,28 @@ Fim.
   )
   ok('a imagem aparece na hora', (await editor.locator('.cm-lp-image img[src^="data:"]').count()) === 2)
 
+  // A seleção acompanha o texto: não passa da caixa do código
+  await editor.locator('.cm-lp-codeblock').nth(1).click()
+  await page.keyboard.press('Control+a')
+  const painted = await page.evaluate(() => {
+    const box = document.querySelector('.cm-lp-codeblock').getBoundingClientRect()
+    return {
+      layer: document.querySelectorAll('div[data-tool="wiki"] .cm-selectionBackground').length,
+      out: [...getSelection().getRangeAt(0).getClientRects()].filter((r) => r.right > box.right + 1).length,
+    }
+  })
+  ok('a seleção não sai da caixa', painted.layer === 0 && painted.out === 0, JSON.stringify(painted))
+
+  // A pasta de imagens mostra as imagens, e uma delas abre
+  await wiki.getByRole('button', { name: 'Images', exact: true }).click()
+  const row = wiki.getByRole('treeitem').getByRole('button', { name: 'Pasted image 1.png' })
+  await row.click()
+  const dialog = page.getByRole('dialog', { name: 'Pasted image 1.png' })
+  await dialog.locator('img').waitFor()
+  await page.screenshot({ path: OUT + '/5-imagem.png' })
+  await dialog.getByRole('button', { name: 'Fechar' }).click()
+  ok('a lista mostra as imagens e abre uma', (await dialog.count()) === 0)
+
   // Menu do botão direito, com submenu
   await editor.getByText('Setar no').dblclick({ position: { x: 12, y: 8 } })
   await editor.getByText('Setar no').click({ button: 'right', position: { x: 12, y: 8 } })

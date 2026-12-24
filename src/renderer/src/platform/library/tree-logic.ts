@@ -12,6 +12,8 @@ export function treeView(
   root: LibraryNode | undefined,
   show: (node: LibraryNode) => boolean,
   only: ReadonlySet<string> | null,
+  /** Aparece, mas não entra na conta da pasta (as imagens, numa pasta de notas). */
+  uncounted?: (name: string) => boolean,
 ): TreeView {
   const view: TreeView = { counts: new Map(), files: new Set() }
   const walk = (node: LibraryNode): number => {
@@ -21,7 +23,7 @@ export function treeView(
       if (child.kind === 'folder') count += walk(child)
       else if (!only || only.has(child.path)) {
         view.files.add(child.path)
-        count++
+        if (!uncounted?.(child.name)) count++
       }
     }
     if (count || !only) view.counts.set(node.path, count)

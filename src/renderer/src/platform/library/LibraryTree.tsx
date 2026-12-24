@@ -52,6 +52,8 @@ interface LibraryTreeProps {
   /** Barra própria no lugar do título com os botões. */
   header?: ReactNode
   fileFilter?: (name: string) => boolean
+  /** Arquivos que aparecem sem entrar na conta da pasta. */
+  uncounted?: (name: string) => boolean
   /** Pastas que não aparecem (ex.: os anexos dos Docs). */
   folderFilter?: (path: string) => boolean
   /** Numa busca: só estes arquivos, com as pastas deles abertas. */
@@ -88,6 +90,7 @@ export function LibraryTree({
   title,
   header,
   fileFilter,
+  uncounted,
   folderFilter,
   only = null,
   activeFile,
@@ -114,7 +117,7 @@ export function LibraryTree({
     node.kind === 'folder' ? (folderFilter ?? ALWAYS)(node.path) : (fileFilter ?? ALWAYS)(node.name)
   // Os filtros são funções fixas de cada ferramenta: só a árvore e a busca mudam o resultado.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const view = useMemo(() => treeView(tree, show, only), [tree, only])
+  const view = useMemo(() => treeView(tree, show, only, uncounted), [tree, only])
   const canCreate = !!(newFile || onNewFile)
   const newLabel = newFile?.label ?? 'Novo arquivo'
 
@@ -412,7 +415,11 @@ export function LibraryTree({
           <ul role="group" className="ml-[10px] border-l border-line pl-[9px]">
             {inside.map((c) => (c.kind === 'folder' ? renderFolder(c) : renderFile(c)))}
             {inside.length === 0 && (
-              <li className="px-2 py-1.5 text-xs text-ink-muted">Pasta vazia. Arraste algo para cá.</li>
+              <li className="px-2 py-1.5 text-xs text-ink-muted">
+                {node.children?.length
+                  ? 'Só arquivos que esta tela não abre.'
+                  : 'Pasta vazia. Arraste algo para cá.'}
+              </li>
             )}
           </ul>
         )}

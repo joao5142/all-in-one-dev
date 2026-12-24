@@ -464,10 +464,9 @@ const theme = EditorView.theme({
     padding: '24px 32px 40vh',
     caretColor: 'rgb(var(--hue))',
   },
-  '.cm-cursor': { borderLeftColor: 'rgb(var(--hue))', borderLeftWidth: '2px' },
-  '.cm-selectionBackground, &.cm-focused .cm-selectionBackground, ::selection': {
-    backgroundColor: 'rgb(var(--accent) / 0.25) !important',
-  },
+  // A seleção é a do navegador, colada no texto: a do CodeMirror pinta a linha até a borda do
+  // editor e passa por fora das caixas de código e de aviso.
+  '.cm-content ::selection': { backgroundColor: 'rgb(var(--accent) / 0.3)' },
   '.cm-line': { padding: '0' },
 })
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, type MutableRefObject } from 'react'
 import { EditorState } from '@codemirror/state'
-import { EditorView, drawSelection, keymap } from '@codemirror/view'
+import { EditorView, keymap } from '@codemirror/view'
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { cn } from '@/lib/cn'
@@ -45,7 +45,6 @@ export function LivePreviewEditor({
         doc: value,
         extensions: [
           history(),
-          drawSelection(),
           keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap]),
           markdown({ base: markdownLanguage, codeLanguages }),
           livePreview({
