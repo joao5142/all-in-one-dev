@@ -2,11 +2,10 @@ import { useEffect, useRef, type MutableRefObject } from 'react'
 import { EditorState } from '@codemirror/state'
 import { EditorView, keymap, placeholder as placeholderExt } from '@codemirror/view'
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
-import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
+import { appMarkdown } from './markdown-parser'
 import { cn } from '@/lib/cn'
 import { currentLine, onLine } from './current-line'
 import { editorApi, type EditorApi } from './editor-api'
-import { codeLanguages } from './languages'
 import { livePreview, type LivePreviewOptions } from './live-preview'
 
 interface LivePreviewEditorProps extends LivePreviewOptions {
@@ -54,7 +53,7 @@ export function LivePreviewEditor({
         extensions: [
           history(),
           keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap]),
-          markdown({ base: markdownLanguage, codeLanguages }),
+          appMarkdown(),
           livePreview({
             resolveImage: (t) => latest.current.resolveImage(t),
             openLink: (t, h, n) => latest.current.openLink(t, h, n),

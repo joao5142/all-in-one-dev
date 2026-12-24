@@ -735,6 +735,12 @@ html.report-mode #root {
     animation: none;
   }
 }
+/* O marcador invisível no lugar de um símbolo escondido não pode esticar a linha: sem isto, um
+   título muda de altura ao ser clicado. */
+.live-preview .cm-line .cm-widgetBuffer {
+  height: 0.7em;
+  vertical-align: baseline;
+}
 .live-preview .cm-lp-h {
   font-weight: 700;
   line-height: 1.3;
@@ -858,10 +864,19 @@ html.report-mode #root {
   color: rgb(var(--ink-muted));
   font-size: 13px;
 }
+/* A tabela com a mesma cara da Leitura. */
 .live-preview .cm-lp-table {
-  padding: 0;
+  margin: 0;
+  padding: 8px 0;
   border: 0;
+  border-radius: 0;
   background: transparent;
+  color: rgb(var(--ink));
+  font-size: 15px;
+  line-height: 1.7;
+}
+.live-preview .cm-lp-table table {
+  margin: 0;
 }
 .live-preview .cm-lp-mermaid svg {
   display: block;
