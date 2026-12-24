@@ -31,12 +31,15 @@ export function MessageList({
   people,
   notices,
   searching,
+  waiting,
   more,
 }: {
   accounts: EmailAccount[]
   people: EmailHeader[]
   notices: EmailHeader[]
   searching: boolean
+  /** Primeira busca ainda em andamento: não dá para dizer que está vazio. */
+  waiting: boolean
   more: boolean
 }) {
   const loading = useEmail((s) => s.loading)
@@ -55,13 +58,15 @@ export function MessageList({
       <div className="flex flex-none items-baseline gap-2 px-5 pb-1 pt-4">
         <h2 className="text-[15px] font-semibold">Pessoas</h2>
         <span className="text-xs text-ink-muted">
-          {searching
-            ? `${people.length} ${people.length === 1 ? 'encontrada' : 'encontradas'}`
-            : news
-              ? `${news} ${news === 1 ? 'nova' : 'novas'}`
-              : people.length
-                ? 'tudo lido'
-                : ''}
+          {waiting
+            ? ''
+            : searching
+              ? `${people.length} ${people.length === 1 ? 'encontrada' : 'encontradas'}`
+              : news
+                ? `${news} ${news === 1 ? 'nova' : 'novas'}`
+                : people.length
+                  ? 'tudo lido'
+                  : ''}
         </span>
       </div>
       {errors
@@ -90,7 +95,8 @@ export function MessageList({
             </ul>
           </section>
         ))}
-        {!loading && people.length === 0 && errors.length === 0 && (
+        {waiting && <LoadingRows accounts={accountId ? 1 : accounts.length} />}
+        {!waiting && !loading && people.length === 0 && errors.length === 0 && (
           <p className="px-5 py-6 text-[13px] text-ink-muted">
             {searching
               ? 'Nenhuma mensagem de pessoas com esse texto.'
@@ -137,6 +143,29 @@ export function MessageList({
         )}
       </div>
     </>
+  )
+}
+
+/** Lugar das mensagens enquanto a primeira busca não volta (o servidor pode levar alguns segundos). */
+function LoadingRows({ accounts }: { accounts: number }) {
+  return (
+    <div role="status" className="px-2 pt-2">
+      <p className="px-3 pb-2 text-[13px] text-ink-muted">
+        {accounts > 1 ? `Buscando as mensagens das ${accounts} contas…` : 'Buscando as mensagens…'}
+      </p>
+      <div aria-hidden="true" className="motion-safe:animate-pulse">
+        {[62, 48, 70, 55, 66, 44].map((width, i) => (
+          <div key={i} className="flex gap-3 px-3 py-2.5" style={{ opacity: 1 - i * 0.14 }}>
+            <span className="h-9 w-9 flex-none rounded-full bg-surface-2" />
+            <span className="flex flex-1 flex-col gap-2 pt-1">
+              <span className="h-2.5 rounded-full bg-surface-3" style={{ width: `${width - 20}%` }} />
+              <span className="h-2.5 rounded-full bg-surface-2" style={{ width: `${width + 18}%` }} />
+              <span className="h-2.5 rounded-full bg-surface-2" style={{ width: `${width}%` }} />
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 

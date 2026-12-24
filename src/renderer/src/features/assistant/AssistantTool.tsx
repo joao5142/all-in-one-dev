@@ -104,7 +104,7 @@ export function AssistantTool() {
       <div className="flex min-h-0 flex-1">
         <ChatList chats={chats} currentId={chat?.id ?? null} />
         <div className="flex min-w-0 flex-1 flex-col">
-          {chat && <GuardrailBanner chatId={chat.id} messages={chat.messages} />}
+          {chat && <GuardrailBanner messages={chat.messages} />}
           <div className="relative flex min-h-0 flex-1 flex-col">
             <div ref={scrollerRef} className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
               {chat ? (

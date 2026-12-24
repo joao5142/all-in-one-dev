@@ -70,7 +70,14 @@ export function EmailTool() {
     }
   }
 
-  if (!accounts) return null
+  // Lendo a lista de contas: a tela já tem o tamanho certo, sem parecer que não há nada.
+  if (!accounts)
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        <PageHeader title="E-mail" />
+      </div>
+    )
+  const waiting = list.messages.length === 0 && (loading || (!updatedAt && list.errors.length === 0))
   const people = list.messages.filter((m) => !isNotice(m, senders))
   const news: Record<string, number> = {}
   for (const m of people) if (isNew(m, opened)) news[m.accountId] = (news[m.accountId] ?? 0) + 1
@@ -144,6 +151,7 @@ export function EmailTool() {
                 people={people.filter(here)}
                 notices={list.messages.filter((m) => here(m) && isNotice(m, senders))}
                 searching={!!query.trim()}
+                waiting={waiting}
                 more={accountId ? list.more.includes(accountId) : list.more.length > 0}
               />
             </ResizablePane>
@@ -160,7 +168,7 @@ export function EmailTool() {
                   <Loader2 size={15} className="animate-spin" /> Abrindo a mensagem…
                 </div>
               ) : (
-                <EmptyState title={error ?? 'Escolha uma mensagem'} />
+                !waiting && <EmptyState title={error ?? 'Escolha uma mensagem'} />
               )}
             </div>
             {opening && <div className="hidden w-64 flex-none border-l border-line min-[1240px]:block" />}

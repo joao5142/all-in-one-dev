@@ -1,8 +1,8 @@
-import { useState } from 'react'
 import { ShieldAlert } from 'lucide-react'
 import { guardrailMarks } from '@shared/assistant'
 import { Button } from '@/components/ui/Button'
 import type { ChatMessage } from '@/lib/chat'
+import { useAssistant } from '../assistant-store'
 
 const MARK_LABEL: Record<string, string> = {
   PERSON_NAME: 'Person name',
@@ -22,11 +22,14 @@ const GUARDRAILS_URL = 'https://openrouter.ai/settings/privacy'
  * trocou partes da conversa por marcas como [REDACTED]. Em português ele confunde
  * palavras comuns com nomes, e o modelo deixa de entender: o aviso fica no topo
  * da conversa, onde dá para ver antes de seguir.
+ *
+ * Só aparece se a última resposta foi afetada (uma conversa antiga não acusa um filtro já
+ * desligado), e Dispensar vale para sempre.
  */
-export function GuardrailBanner({ chatId, messages }: { chatId: string; messages: ChatMessage[] }) {
-  const [dismissed, setDismissed] = useState<string | null>(null)
-  const marks = [...new Set(messages.flatMap((m) => guardrailMarks(m.text)))]
-  if (marks.length === 0 || dismissed === chatId) return null
+export function GuardrailBanner({ messages }: { messages: ChatMessage[] }) {
+  const off = useAssistant((s) => s.filterNoticeOff)
+  const marks = guardrailMarks(messages.findLast((m) => m.role === 'assistant')?.text ?? '')
+  if (off || marks.length === 0) return null
   const filters = marks.map((m) => `“${MARK_LABEL[m] ?? m}”`).join(' e ')
   return (
     <div
@@ -55,9 +58,9 @@ export function GuardrailBanner({ chatId, messages }: { chatId: string; messages
         size="sm"
         variant="ghost"
         className="flex-none self-center"
-        onClick={() => setDismissed(chatId)}
+        onClick={() => useAssistant.getState().dismissFilterNotice()}
       >
-        Dispensar
+        Não mostrar mais
       </Button>
     </div>
   )

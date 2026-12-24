@@ -34,6 +34,9 @@ interface AssistantState {
   busyId: string | null
   /** Modelos já escolhidos (os mais recentes primeiro), para o menu do cabeçalho. */
   recentModels: string[]
+  /** O aviso do filtro de dados do OpenRouter foi dispensado: não volta. */
+  filterNoticeOff: boolean
+  dismissFilterNotice: () => void
   loadStatus: () => Promise<void>
   saveSettings: (
     input: Partial<Pick<AssistantSettings, 'model' | 'deny' | 'claudeCode' | 'gitIdentities'>>,
@@ -309,12 +312,19 @@ export const useAssistant = create<AssistantState>()(
         })
         await get().send(option)
       },
+      filterNoticeOff: false,
+      dismissFilterNotice: () => set({ filterNoticeOff: true }),
     }),
     {
       name: 'assistant-chats',
       storage: persistStorage,
       version: 1,
-      partialize: (s) => ({ chats: s.chats, currentId: s.currentId, recentModels: s.recentModels }),
+      partialize: (s) => ({
+        chats: s.chats,
+        currentId: s.currentId,
+        recentModels: s.recentModels,
+        filterNoticeOff: s.filterNoticeOff,
+      }),
     },
   ),
 )
