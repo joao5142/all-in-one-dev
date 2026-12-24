@@ -1,12 +1,22 @@
 import { Tag } from '@/components/ui/Tag'
 import { guessTextLanguage } from '@/components/editor/languages'
 import { ResizablePane } from '@/components/ui/ResizablePane'
-import { useEffect, useMemo, useState, useRef } from 'react'
+import { useEffect, useMemo, useState, useRef, type MouseEvent } from 'react'
 import { X } from 'lucide-react'
-import { baseName, extOf, stripExt } from '@shared/library'
+import { linkTarget } from '@shared/docs'
+import { baseName, extOf, joinRel, parentOf, stripExt } from '@shared/library'
 import { normalizeTags, parseNote, serializeNote } from '@shared/frontmatter'
+import { useNav } from '@/app/nav-store'
 import { CodeEditor } from '@/components/editor/CodeEditor'
+import { decorateCodeBlocks } from '@/components/editor/code-blocks'
+import type { EditorApi } from '@/components/editor/editor-api'
+import { editorMenu, readerMenu } from '@/components/editor/text-menu'
 import { IconButton } from '@/components/ui/Button'
+import { openContextMenu } from '@/components/ui/context-menu'
+import { api } from '@/lib/api'
+import { toast } from '@/lib/toast'
+import { normalizePath } from '@/lib/wiki-markdown'
+import { readClipboard, saveImages, useImageDrop } from '@/platform/library/images'
 import { langFromFilename } from '@/lib/langkit/langkit'
 import { renderMermaid } from '@/lib/mermaid'
 import { renderMarkdown, toggleTaskAt, wireTaskCheckboxes } from '@/lib/markdown'
@@ -55,6 +65,63 @@ export function NoteEditor({ path, onRename }: NoteEditorProps) {
     // setBody muda a cada render; lê o texto atual pelo ref.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [html])
+  // Código com linguagem e botão de copiar, e as imagens guardadas ao lado da nota.
+  useEffect(() => {
+    const root = previewRef.current
+    if (!root) return
+    let alive = true
+    const undecorate = decorateCodeBlocks(root)
+    root.querySelectorAll('img').forEach((img) => {
+      const src = img.getAttribute('src') ?? ''
+      if (!src || /^(data:|blob:)/i.test(src)) return
+      img.removeAttribute('src')
+      let target = src
+      try {
+        target = decodeURI(src)
+      } catch {
+        /* mantém como está */
+      }
+      void api.library.asset('notas', normalizePath(joinRel(parentOf(path), target))).then(
+        (url) => alive && (img.src = url),
+        () => alive && (img.alt = `Imagem não encontrada: ${target}`),
+      )
+    })
+    return () => {
+      alive = false
+      undecorate()
+    }
+  }, [html, path])
+
+  const editor = useRef<EditorApi | null>(null)
+  const isActive = useNav((s) => s.tool === 'notes')
+  const insert = (text: string) => {
+    if (editor.current) return editor.current.insert(text)
+    setBody(`${bodyRef.current.replace(/\s*$/, '')}\n\n${text.trim()}\n`)
+    toast.success('Colado no fim da nota')
+  }
+  const attach = async (images: File[]) => {
+    if (kind !== 'markdown') return toast.info('Só notas em Markdown (.md) mostram imagens.')
+    const saved = await saveImages('notas', joinRel(parentOf(path), 'anexos'), images)
+    if (saved.length)
+      insert(
+        saved.map((p) => `![${stripExt(baseName(p))}](${linkTarget(`anexos/${baseName(p)}`)})`).join('\n\n') +
+          '\n',
+      )
+  }
+  const dropZone = useImageDrop(isActive, (images) => void attach(images))
+  const paste = async () => {
+    const { text, images } = await readClipboard()
+    if (images.length) await attach(images)
+    else if (text) insert(text)
+  }
+  const onContextMenu = (e: MouseEvent<HTMLElement>) => {
+    const target = e.target as HTMLElement
+    const root = previewRef.current
+    if (root?.contains(target)) openContextMenu(e, readerMenu(target, root))
+    else if (editor.current && kind === 'markdown')
+      openContextMenu(e, editorMenu({ editor: editor.current, paste: () => void paste() }))
+  }
+
   // Blocos ```mermaid da prévia viram diagramas (com o Mermaid de verdade).
   useEffect(() => {
     const root = previewRef.current
@@ -121,7 +188,7 @@ export function NoteEditor({ path, onRename }: NoteEditorProps) {
         )}
       </div>
 
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1" onContextMenu={onContextMenu} {...dropZone}>
         {showEditor && showPreview ? (
           // Lado a lado: a borda entre o texto e a prévia pode ser arrastada.
           <ResizablePane
@@ -135,6 +202,7 @@ export function NoteEditor({ path, onRename }: NoteEditorProps) {
           >
             <CodeEditor
               label="Conteúdo da nota"
+              apiRef={editor}
               value={body}
               onChange={setBody}
               language={language}
@@ -147,6 +215,7 @@ export function NoteEditor({ path, onRename }: NoteEditorProps) {
           showEditor && (
             <CodeEditor
               label="Conteúdo da nota"
+              apiRef={editor}
               value={body}
               onChange={setBody}
               language={language}

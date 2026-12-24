@@ -8,7 +8,7 @@ import { IMAGE_EXTENSIONS } from '@shared/library'
  *  - `[[Nota#Título|texto]]` → <a data-wiki-link="Nota" data-wiki-heading="Título">texto</a>
  *  - blocos ```mermaid     → <div class="wiki-mermaid" data-index="n">, desenhados depois
  *  - `==marcado==`         → <mark>
- *  - `> [!info] Título`    → citação com o título em negrito
+ *  - `> [!info] Título`    → citação com o título marcado (`data-callout`), que o CSS pinta pelo tipo
  * Nada disso é aplicado dentro de blocos de código ou de `código em linha`.
  */
 export interface WikiSource {
@@ -63,7 +63,7 @@ function transformChunk(text: string): string {
     .replace(
       /^(>\s*)\[!(\w+)\][-+]?[ \t]*(.*)$/gm,
       (_m, lead: string, kind: string, title: string) =>
-        `${lead}**${title.trim() || kind.charAt(0).toUpperCase() + kind.slice(1).toLowerCase()}**`,
+        `${lead}<strong class="callout-title" data-callout="${calloutTone(kind)}">${escapeText(title.trim() || kind.charAt(0).toUpperCase() + kind.slice(1).toLowerCase())}</strong>`,
     )
     .replace(/!\[\[([^\]\n]+)\]\]/g, (_m, inner: string) => {
       const [target, size] = splitPipe(inner)
@@ -78,6 +78,16 @@ function transformChunk(text: string): string {
       return linkHtml(target, alias)
     })
     .replace(/==([^=\n]+)==/g, '<mark>$1</mark>')
+}
+
+/** A cor de um destaque do Obsidian, pelo tipo escrito em `[!tipo]`. */
+export function calloutTone(kind: string): 'info' | 'tip' | 'warn' | 'danger' | 'note' {
+  const k = kind.toLowerCase()
+  if (/^(tip|hint|important|success|check|done)$/.test(k)) return 'tip'
+  if (/^(warning|caution|attention|question|help|faq)$/.test(k)) return 'warn'
+  if (/^(danger|error|bug|failure|fail|missing)$/.test(k)) return 'danger'
+  if (/^(quote|cite|example)$/.test(k)) return 'note'
+  return 'info'
 }
 
 function splitPipe(inner: string): [string, string | undefined] {

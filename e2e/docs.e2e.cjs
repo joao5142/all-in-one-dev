@@ -130,7 +130,9 @@ const ok = (name, cond, extra = '') => console.log(cond ? 'OK  ' : 'FALHOU', nam
   ok('imagem colada foi para anexos', fs.existsSync(path.join(root, 'Docs/Acme/anexos/captura.png')))
   ok('markdown da imagem inserido', fs.readFileSync(adr, 'utf8').includes('![captura](anexos/captura.png)'))
 
-  // Lista fechada + foco
+  // Lista fechada + foco (fora do texto: nele, Ctrl+B é negrito)
+  await page.locator('h1:visible', { hasText: 'Docs' }).click()
+  await page.evaluate(() => document.activeElement?.blur())
   await page.keyboard.press('Control+b')
   await page.waitForTimeout(300)
   ok('Ctrl+B esconde a lista', (await page.locator('#docs-search:visible').count()) === 0)

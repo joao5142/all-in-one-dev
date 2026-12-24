@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { Download, FileDown, FileText, FolderOpen, Import, Plus } from 'lucide-react'
 import {
   ATTACHMENTS_FOLDER,
@@ -12,16 +12,18 @@ import {
   serializeDoc,
   templateBody,
 } from '@shared/docs'
-import { IMAGE_EXTENSIONS, extOf, joinRel, parentOf, type LibraryEntry } from '@shared/library'
+import { IMAGE_EXTENSIONS, joinRel, parentOf, type LibraryEntry } from '@shared/library'
 import { useNav } from '@/app/nav-store'
 import { CodeEditor } from '@/components/editor/CodeEditor'
 import type { EditorApi } from '@/components/editor/editor-api'
 import { LivePreviewEditor } from '@/components/editor/LivePreviewEditor'
+import { editorMenu, readerMenu } from '@/components/editor/text-menu'
 import { Button } from '@/components/ui/Button'
-import { useContextMenu } from '@/components/ui/context-menu'
+import { openContextMenu, useContextMenu } from '@/components/ui/context-menu'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { ResizablePane } from '@/components/ui/ResizablePane'
 import { toast } from '@/lib/toast'
+import { readClipboard, saveImages, useImageDrop } from '@/platform/library/images'
 import { findNode, useLibrary } from '@/platform/library/library-store'
 import { PathTrail } from '@/platform/library/PathTrail'
 import { useOpenRequest } from '@/platform/library/useOpenRequest'
@@ -166,7 +168,10 @@ export function DocsTool() {
   /** Insere Markdown no cursor do editor; em Leitura (sem editor), no fim do documento. */
   const insert = (markdown: string) => {
     if (editor.current) editor.current.insert(markdown)
-    else useDocs.getState().setBody(`${useDocs.getState().body.replace(/\s*$/, '')}\n\n${markdown.trim()}\n`)
+    else {
+      useDocs.getState().setBody(`${useDocs.getState().body.replace(/\s*$/, '')}\n\n${markdown.trim()}\n`)
+      toast.success('Colocado no fim do documento')
+    }
   }
 
   const goto = (index: number, line: number) => {
@@ -200,37 +205,23 @@ export function DocsTool() {
   /** Imagens coladas ou arrastadas: grava em `anexos/` e insere o Markdown. */
   const attachFiles = async (list: File[]) => {
     if (!active) return
-    const created: string[] = []
-    for (const file of list) {
-      const ext = extOf(file.name) || file.type.split('/')[1] || 'png'
-      const name = file.name && extOf(file.name) ? file.name : `imagem-${Date.now()}.${ext}`
-      try {
-        created.push(
-          await api.library.saveAsset(AREA, attachFolder(), name, new Uint8Array(await file.arrayBuffer())),
-        )
-      } catch (err) {
-        toast.error(errorMessage(err))
-      }
-    }
+    const created = await saveImages(AREA, attachFolder(), list)
     if (created.length === 0) return
-    await useLibrary.getState().refresh(AREA)
     insert(`\n${imageMarkdown(created)}\n`)
   }
-  const imagesFrom = (items: FileList | undefined | null): File[] =>
-    [...(items ?? [])].filter((f) => f.type.startsWith('image/'))
-  const onPaste = (e: ClipboardEvent<HTMLDivElement>) => {
-    const images = imagesFrom(e.clipboardData.files)
-    if (images.length === 0 || mode === 'read') return
-    e.preventDefault()
-    e.stopPropagation()
-    void attachFiles(images)
+  const dropZone = useImageDrop(isActive && !!active, (images) => void attachFiles(images))
+  const paste = async () => {
+    const { text, images } = await readClipboard()
+    if (images.length) await attachFiles(images)
+    else if (text) insert(text)
   }
-  const onDrop = (e: DragEvent<HTMLDivElement>) => {
-    const images = imagesFrom(e.dataTransfer.files)
-    if (images.length === 0) return
-    e.preventDefault()
-    e.stopPropagation()
-    void attachFiles(images)
+  const onContextMenu = (e: MouseEvent<HTMLElement>) => {
+    const target = e.target as HTMLElement
+    const reader = target.closest('.doc-read')
+    if (reader) return openContextMenu(e, readerMenu(target, reader))
+    if (!editor.current) return
+    const pickImage = () => void attachFromDisk()
+    openContextMenu(e, editorMenu({ editor: editor.current, paste: () => void paste(), pickImage }))
   }
 
   const exportPdf = async () => {
@@ -414,12 +405,7 @@ export function DocsTool() {
               onGoto={goto}
               onAttach={() => void attachFromDisk()}
             />
-            <div
-              className="flex min-h-0 flex-1"
-              onPasteCapture={onPaste}
-              onDropCapture={onDrop}
-              onDragOver={(e) => e.dataTransfer.types.includes('Files') && e.preventDefault()}
-            >
+            <div className="flex min-h-0 flex-1" onContextMenu={onContextMenu} {...dropZone}>
               {mode === 'read' && (
                 <div ref={scroller} className="min-w-0 flex-1 overflow-y-auto">
                   <DocReader
@@ -435,7 +421,7 @@ export function DocsTool() {
                 <LivePreviewEditor
                   key={active}
                   {...editorProps}
-                  resolveImage={(t) => resolveImage(t, active, files)}
+                  resolveImage={(t) => resolveImage(t, active, flatten(useLibrary.getState().trees[AREA]))}
                   openLink={(t) => {
                     const p = resolveTarget(t, active, files)
                     if (p && isDoc(p)) openDoc(p)

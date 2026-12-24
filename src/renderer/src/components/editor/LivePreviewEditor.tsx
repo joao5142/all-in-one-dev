@@ -5,6 +5,7 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirro
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { cn } from '@/lib/cn'
 import { editorApi, type EditorApi } from './editor-api'
+import { codeLanguages } from './languages'
 import { livePreview, type LivePreviewOptions } from './live-preview'
 
 interface LivePreviewEditorProps extends LivePreviewOptions {
@@ -46,7 +47,7 @@ export function LivePreviewEditor({
           history(),
           drawSelection(),
           keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap]),
-          markdown({ base: markdownLanguage }),
+          markdown({ base: markdownLanguage, codeLanguages }),
           livePreview({
             resolveImage: (t) => latest.current.resolveImage(t),
             openLink: (t, h, n) => latest.current.openLink(t, h, n),

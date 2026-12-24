@@ -3,8 +3,13 @@ import { StateEffect, StateField, type Extension, type Range, type Text } from '
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view'
 import { ensureSyntaxTree, HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { tags as t } from '@lezer/highlight'
+import { copyText } from '@/lib/clipboard'
 import { renderMarkdown } from '@/lib/markdown'
 import { renderMermaid } from '@/lib/mermaid'
+import { calloutTone } from '@/lib/wiki-markdown'
+import { codeBar } from './code-blocks'
+import { fenceHighlight } from './languages'
+import { markdownKeys } from './markdown-commands'
 
 /**
  * "Live Preview" do Obsidian em CodeMirror 6: o texto continua sendo o
@@ -70,6 +75,25 @@ class MermaidWidget extends WidgetType {
   }
   override ignoreEvent() {
     return false
+  }
+}
+
+/** No canto do bloco de código: a linguagem e o botão de copiar. */
+class CodeBarWidget extends WidgetType {
+  constructor(
+    readonly code: string,
+    readonly lang: string,
+  ) {
+    super()
+  }
+  override eq(other: CodeBarWidget) {
+    return other.code === this.code && other.lang === this.lang
+  }
+  override toDOM() {
+    return codeBar(this.lang, () => void copyText(this.code, 'Código copiado'))
+  }
+  override ignoreEvent() {
+    return true
   }
 }
 
@@ -222,14 +246,15 @@ function build(state: EditorState, opts: LivePreviewOptions, focused: boolean): 
             const l = doc.lineAt(from)
             const after = doc.sliceString(to, to + 1) === ' ' ? to + 1 : to
             if (after < l.to) decos.push(mark('cm-lp-callout').range(after, l.to))
-            if (!lineActive) decos.push(hide.range(from, after))
+            // Sem título próprio, o tipo fica à vista no lugar dele.
+            if (!lineActive && after < l.to) decos.push(hide.range(from, after))
             return false
           }
           const n = node.node
           const url = n.getChild('URL')
           // "[texto]" sozinho (sem endereço nem referência) é só texto entre colchetes, não um link.
           if (!url && !n.getChild('LinkLabel')) return false
-          const target = url ? doc.sliceString(url.from, url.to) : ''
+          const target = url ? doc.sliceString(url.from, url.to).replace(/^<|>$/g, '') : ''
           const marks = n.getChildren('LinkMark')
           if (marks.length >= 2) {
             decos.push(
@@ -248,9 +273,14 @@ function build(state: EditorState, opts: LivePreviewOptions, focused: boolean): 
         case 'Image': {
           const n = node.node
           const url = n.getChild('URL')
-          const target = url ? doc.sliceString(url.from, url.to) : ''
-          if (!lineActive && target)
-            decos.push(Decoration.replace({ widget: new ImageWidget(target, null, opts) }).range(from, to))
+          const target = url ? doc.sliceString(url.from, url.to).replace(/^<|>$/g, '') : ''
+          if (!target) return false
+          const widget = new ImageWidget(target, null, opts)
+          decos.push(
+            lineActive
+              ? Decoration.widget({ widget, side: 1 }).range(to)
+              : Decoration.replace({ widget }).range(from, to),
+          )
           return false
         }
         case 'ListMark': {
@@ -274,8 +304,17 @@ function build(state: EditorState, opts: LivePreviewOptions, focused: boolean): 
           return
         }
         case 'Blockquote': {
-          for (let n = doc.lineAt(from).number; n <= doc.lineAt(to).number; n++)
-            decos.push(line('cm-lp-quote').range(doc.line(n).from))
+          const a = doc.lineAt(from).number
+          const b = doc.lineAt(to).number
+          const kind = /^\s*>\s*\[!(\w+)\]/.exec(doc.line(a).text)?.[1]
+          for (let n = a; n <= b; n++) {
+            const edge = `${n === a ? ' cm-lp-box-first' : ''}${n === b ? ' cm-lp-box-last' : ''}`
+            decos.push(
+              line(kind ? `cm-lp-box callout-${calloutTone(kind)}${edge}` : 'cm-lp-quote').range(
+                doc.line(n).from,
+              ),
+            )
+          }
           return
         }
         case 'QuoteMark': {
@@ -297,8 +336,25 @@ function build(state: EditorState, opts: LivePreviewOptions, focused: boolean): 
             decos.push(Decoration.replace({ widget: new MermaidWidget(code), block: true }).range(from, to))
             return false
           }
-          for (let n = doc.lineAt(from).number; n <= doc.lineAt(to).number; n++)
-            decos.push(line('cm-lp-codeblock').range(doc.line(n).from))
+          const text = node.node.getChild('CodeText')
+          const first = doc.lineAt(from)
+          const last = doc.lineAt(to)
+          const closed = node.node.getChildren('CodeMark').length > 1 && last.number > first.number
+          for (let n = first.number; n <= last.number; n++) {
+            const at = n === first.number ? ' cm-lp-code-first' : n === last.number ? ' cm-lp-code-last' : ''
+            decos.push(line(`cm-lp-codeblock${at}`).range(doc.line(n).from))
+          }
+          // Fora do bloco, as linhas das crases viram a borda dele, como no Obsidian.
+          if (!lineActive) {
+            decos.push(hide.range(from, first.to))
+            if (closed) decos.push(hide.range(last.from, last.to))
+          }
+          const code = text ? doc.sliceString(text.from, text.to) : ''
+          decos.push(
+            Decoration.widget({ widget: new CodeBarWidget(code, lang.split(/\s+/)[0]!), side: 1 }).range(
+              first.to,
+            ),
+          )
           return false
         }
         case 'Table': {
@@ -341,12 +397,14 @@ function wikiDecorations(
       const target = pipe < 0 ? inner : inner.slice(0, pipe)
       const extra = pipe < 0 ? null : inner.slice(pipe + 1)
       if (m[1] && IMAGE.test(target.trim())) {
-        if (!lineActive) {
-          const width = extra && /^\d+/.test(extra) ? extra.split('x')[0] : null
-          decos.push(
-            Decoration.replace({ widget: new ImageWidget(target.trim(), width, opts) }).range(from, to),
-          )
-        }
+        const width = extra && /^\d+/.test(extra) ? extra.split('x')[0]! : null
+        const widget = new ImageWidget(target.trim(), width, opts)
+        // Com o cursor na linha, o Markdown aparece e a imagem continua embaixo dele.
+        decos.push(
+          lineActive
+            ? Decoration.widget({ widget, side: 1 }).range(to)
+            : Decoration.replace({ widget }).range(from, to),
+        )
         continue
       }
       const start = from + m[1].length + 2
@@ -393,7 +451,7 @@ const highlight = HighlightStyle.define([
   { tag: t.processingInstruction, color: 'rgb(var(--ink-faint))' },
   { tag: t.meta, color: 'rgb(var(--ink-faint))' },
   { tag: t.quote, color: 'rgb(var(--ink-muted))' },
-  { tag: t.monospace, fontFamily: "'JetBrains Mono Variable', Consolas, monospace", fontSize: '0.9em' },
+  { tag: t.monospace, fontFamily: "'JetBrains Mono Variable', Consolas, monospace" },
 ])
 
 const theme = EditorView.theme({
@@ -429,6 +487,8 @@ export function livePreview(opts: LivePreviewOptions): Extension {
     focusTracker,
     field,
     syntaxHighlighting(highlight),
+    syntaxHighlighting(fenceHighlight),
+    markdownKeys,
     theme,
     EditorView.lineWrapping,
     EditorView.domEventHandlers({

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, type MouseEvent } from 'react'
+import { decorateCodeBlocks } from '@/components/editor/code-blocks'
 import { renderMarkdown, toggleTaskAt, wireTaskCheckboxes } from '@/lib/markdown'
 import { renderMermaid } from '@/lib/mermaid'
 import { prepareWikiMarkdown, resolveWikiTarget } from '@/lib/wiki-markdown'
@@ -24,6 +25,8 @@ export function NoteReader({ path, source, files }: { path: string; source: stri
       const wiki = useWiki.getState()
       wiki.setContent(toggleTaskAt(wiki.content, i))
     })
+
+    const undecorate = decorateCodeBlocks(root)
 
     root.querySelectorAll<HTMLImageElement>('img').forEach((img) => {
       const raw = img.dataset.wikiSrc ?? img.getAttribute('src') ?? ''
@@ -63,6 +66,7 @@ export function NoteReader({ path, source, files }: { path: string; source: stri
     return () => {
       alive = false
       unwire()
+      undecorate()
     }
   }, [html, path, files, prepared])
 

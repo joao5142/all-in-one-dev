@@ -1,5 +1,6 @@
 import { EditorSelection } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
+import { insertBlock, setBlock, toggleMark, type Block, type Mark } from './markdown-commands'
 
 /** O que uma tela pode pedir a um editor já montado. */
 export interface EditorApi {
@@ -10,6 +11,13 @@ export interface EditorApi {
   focus: () => void
   /** Texto selecionado (vazio se nada). */
   selection: () => string
+  /** Apaga o que está selecionado (para recortar). */
+  removeSelection: () => void
+  selectAll: () => void
+  /** Markdown: marca em volta da seleção, tipo da linha e bloco em linhas próprias. */
+  mark: (mark: Mark) => void
+  block: (block: Block) => void
+  insertBlock: (template: string) => void
 }
 
 export function editorApi(view: EditorView): EditorApi {
@@ -32,5 +40,16 @@ export function editorApi(view: EditorView): EditorApi {
       const { from, to } = view.state.selection.main
       return view.state.sliceDoc(from, to)
     },
+    removeSelection: () => {
+      view.dispatch(view.state.replaceSelection(''))
+      view.focus()
+    },
+    selectAll: () => {
+      view.dispatch({ selection: EditorSelection.range(0, view.state.doc.length) })
+      view.focus()
+    },
+    mark: (mark) => toggleMark(view, mark),
+    block: (block) => setBlock(view, block),
+    insertBlock: (template) => insertBlock(view, template),
   }
 }

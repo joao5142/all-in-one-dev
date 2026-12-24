@@ -17,7 +17,7 @@ import { Tag } from '@/components/ui/Tag'
 import { LibraryTree } from '@/platform/library/LibraryTree'
 import { PathTrail } from '@/platform/library/PathTrail'
 import { TreeToolbar } from '@/platform/library/TreeToolbar'
-import { useLibrary } from '@/platform/library/library-store'
+import { findNode, useLibrary } from '@/platform/library/library-store'
 import { useOpenRequest } from '@/platform/library/useOpenRequest'
 import { remapPath, usePathChange } from '@/platform/library/usePathChange'
 import { useTransfer } from '@/platform/library/useTransfer'
@@ -29,6 +29,12 @@ import { useNotes } from './notes-store'
 const AREA = 'notas'
 const AUTOSAVE_MS = 600
 const isNote = (name: string): boolean => NOTE_EXTENSIONS.includes(extOf(name))
+
+/** A pasta das imagens coladas não aparece, a não ser que guarde notas também. */
+const hasNotes = (path: string): boolean =>
+  !!findNode(useLibrary.getState().trees[AREA], path)?.children?.some(
+    (c) => c.kind === 'folder' || isNote(c.name),
+  )
 
 export function NotesTool() {
   const active = useNav((s) => s.tool) === 'notes'
@@ -280,6 +286,7 @@ export function NotesTool() {
               header={<></>}
               rootLabel={null}
               fileFilter={isNote}
+              folderFilter={(p) => baseName(p) !== 'anexos' || hasNotes(p)}
               only={found}
               activeFile={openPath}
               onOpenFile={(p) => void open(p)}

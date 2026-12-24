@@ -538,10 +538,6 @@ html.report-mode #root {
 .mermaid-natural svg {
   display: block;
 }
-.wiki-md > h1:first-child {
-  font-size: 28px;
-  margin-top: 8px;
-}
 .wiki-md img {
   max-width: 100%;
   height: auto;
@@ -587,6 +583,139 @@ html.report-mode #root {
   font-size: 12px;
 }
 
+/* O mesmo tamanho dos dois lados: Leitura e Editar. */
+.markdown.wiki-md {
+  font-size: 15px;
+  line-height: 1.7;
+}
+.wiki-md h1 {
+  font-size: 1.75em;
+  line-height: 1.3;
+  margin: 0.9em 0 0.5em;
+}
+.wiki-md h2 {
+  font-size: 1.45em;
+  font-weight: 700;
+  line-height: 1.3;
+  margin: 1.2em 0 0.5em;
+}
+.wiki-md h3 {
+  font-size: 1.28em;
+  font-weight: 700;
+  line-height: 1.3;
+  margin: 1.2em 0 0.5em;
+}
+.wiki-md h4 {
+  font-size: 1.14em;
+  font-weight: 700;
+  margin: 1.1em 0 0.4em;
+}
+.wiki-md > :first-child {
+  margin-top: 8px;
+}
+.wiki-md hr {
+  margin: 1.6em 0;
+  border-top: 1px solid rgb(var(--line));
+}
+
+/* ---------- Blocos de código (Wiki, Docs e Notas) ---------- */
+.markdown pre.code-hl {
+  position: relative;
+  border: 0;
+  background: rgb(var(--surface-2) / 0.7);
+  padding: 26px 16px 16px;
+  font-size: 0.88em;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.markdown pre.code-hl code {
+  font-size: 1em;
+}
+.code-bar {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: 'Inter Variable', system-ui, sans-serif;
+  font-size: 11px;
+  line-height: 1;
+  color: rgb(var(--ink-muted));
+  user-select: none;
+}
+.code-bar button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+}
+.code-bar button:hover {
+  background: rgb(var(--surface-3));
+  color: rgb(var(--ink));
+}
+.code-hl .tok-propertyName {
+  color: rgb(var(--syn-key));
+}
+.code-hl .tok-typeName,
+.code-hl .tok-className,
+.code-hl .tok-namespace {
+  color: rgb(var(--syn-tag));
+}
+.code-hl .tok-bool,
+.code-hl .tok-atom {
+  color: rgb(var(--syn-null));
+}
+.code-hl .tok-inserted {
+  color: rgb(var(--ok));
+}
+.code-hl .tok-deleted {
+  color: rgb(var(--danger));
+}
+
+/* ---------- Destaques: > [!tip] ---------- */
+.callout-info,
+[data-callout='info'],
+.markdown blockquote:has([data-callout='info']) {
+  --callout: var(--tag-0-fg);
+}
+.callout-tip,
+[data-callout='tip'],
+.markdown blockquote:has([data-callout='tip']) {
+  --callout: var(--tag-1-fg);
+}
+.callout-warn,
+[data-callout='warn'],
+.markdown blockquote:has([data-callout='warn']) {
+  --callout: var(--tag-2-fg);
+}
+.callout-danger,
+[data-callout='danger'],
+.markdown blockquote:has([data-callout='danger']) {
+  --callout: var(--tag-4-fg);
+}
+.callout-note,
+[data-callout='note'],
+.markdown blockquote:has([data-callout='note']) {
+  --callout: var(--tag-3-fg);
+}
+.markdown blockquote:has([data-callout]) {
+  padding: 10px 16px;
+  border-left-color: var(--callout);
+  border-radius: 0 8px 8px 0;
+  background: color-mix(in srgb, var(--callout) 11%, transparent);
+  color: rgb(var(--ink));
+}
+.markdown blockquote:has([data-callout]) > :last-child {
+  margin-bottom: 0;
+}
+.callout-title {
+  color: var(--callout);
+}
+
 /* ---------- Editor "Live Preview" (Wiki) ---------- */
 .live-preview .cm-editor {
   height: 100%;
@@ -594,24 +723,19 @@ html.report-mode #root {
 .live-preview .cm-lp-h {
   font-weight: 700;
   line-height: 1.3;
+  padding-top: 0.5em !important;
 }
 .live-preview .cm-lp-h1 {
   font-size: 1.75em;
-  padding-top: 0.5em;
 }
 .live-preview .cm-lp-h2 {
   font-size: 1.45em;
-  padding-top: 0.45em;
 }
 .live-preview .cm-lp-h3 {
-  font-size: 1.22em;
-  padding-top: 0.35em;
+  font-size: 1.28em;
 }
-.live-preview .cm-lp-h4,
-.live-preview .cm-lp-h5,
-.live-preview .cm-lp-h6 {
-  font-size: 1.05em;
-  padding-top: 0.3em;
+.live-preview .cm-lp-h4 {
+  font-size: 1.14em;
 }
 .live-preview .cm-lp-code {
   font-family: 'JetBrains Mono Variable', Consolas, monospace;
@@ -621,12 +745,41 @@ html.report-mode #root {
   padding: 1px 4px;
 }
 .live-preview .cm-lp-codeblock {
+  position: relative;
   font-family: 'JetBrains Mono Variable', Consolas, monospace;
-  font-size: 0.86em;
-  background: rgb(var(--surface-1));
-  border-left: 1px solid rgb(var(--line));
-  border-right: 1px solid rgb(var(--line));
-  padding: 0 12px !important;
+  font-size: 0.88em;
+  line-height: 1.65;
+  background: rgb(var(--surface-2) / 0.7);
+  padding: 0 16px !important;
+}
+.live-preview .cm-lp-code-first {
+  border-radius: 8px 8px 0 0;
+  padding-right: 120px !important;
+  color: rgb(var(--ink-faint));
+}
+.live-preview .cm-lp-code-last {
+  border-radius: 0 0 8px 8px;
+  color: rgb(var(--ink-faint));
+}
+.live-preview .cm-lp-box {
+  padding: 0 16px !important;
+  background: color-mix(in srgb, var(--callout) 11%, transparent);
+  border-left: 3px solid var(--callout);
+}
+.live-preview .cm-lp-box-first {
+  border-top-right-radius: 8px;
+  padding-top: 8px !important;
+}
+.live-preview .cm-lp-box-last {
+  border-bottom-right-radius: 8px;
+  padding-bottom: 8px !important;
+}
+.live-preview .cm-lp-box span {
+  color: inherit;
+}
+.live-preview .cm-lp-box .cm-lp-callout,
+.live-preview .cm-lp-box .cm-lp-callout span {
+  color: var(--callout);
 }
 .live-preview .cm-lp-quote {
   border-left: 3px solid rgb(var(--hue) / 0.6);
@@ -734,7 +887,8 @@ body.is-resizing * {
 /* Tarefas "- [ ]" na leitura: a linha toda marca e desmarca. */
 .md-task {
   cursor: pointer;
-  user-select: none;
+  margin-left: -1.4em;
+  list-style: none;
   border-radius: 4px;
 }
 .md-task:hover {

@@ -8,7 +8,9 @@ export interface MenuItem {
   hint?: string
   danger?: boolean
   disabled?: boolean
-  onSelect: () => void
+  onSelect?: () => void
+  /** Abre um submenu, em vez de fazer algo. */
+  items?: MenuEntry[]
 }
 
 export type MenuEntry = MenuItem | 'separator'
