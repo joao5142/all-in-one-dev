@@ -36,7 +36,7 @@ Cada tela aparece nos dois temas: primeiro o escuro (Grafite), logo abaixo o cla
 | **XML**        | `Ctrl+2` | Árvore, XPath, resumo, conversão para JSON e validação (inclui o padrão TISS)            |
 | **Diagramas**  | `Ctrl+3` | Diagrama de banco a partir de SQL/DBML e diagramas Mermaid                               |
 
-E ainda: paleta de comandos (`Ctrl+K`), Ajustes (`Ctrl+,`), menu com só o que você usa, três temas (Grafite, Papel e Meia-noite), ícone na bandeja (com foco rápido de 15, 25 ou 50 min) e backup automático.
+E ainda: paleta de comandos (`Ctrl+K`), Ajustes (`Ctrl+,`), menu na ordem e nos grupos que você quiser, só com o que você usa, três temas (Grafite, Papel e Meia-noite), ícone na bandeja (com foco rápido de 15, 25 ou 50 min) e backup automático.
 
 ### Horas
 

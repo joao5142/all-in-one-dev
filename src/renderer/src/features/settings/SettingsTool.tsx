@@ -39,7 +39,7 @@ const OWN_TOP: SectionInfo[] = [
     label: 'Aparência',
     description: 'Tema (só as cores) e tamanho do texto.',
   },
-  { id: 'menu', label: 'Menu', description: 'O que aparece na lateral.' },
+  { id: 'menu', label: 'Menu', description: 'Ordem, grupos e o que aparece.' },
   { id: 'biblioteca', label: 'Biblioteca e backup', description: 'Onde ficam suas notas, horas e arquivos.' },
 ]
 const OWN_BOTTOM: SectionInfo[] = [
