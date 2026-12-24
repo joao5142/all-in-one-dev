@@ -22,7 +22,7 @@ Cada tela aparece nos dois temas: primeiro o escuro (Grafite), logo abaixo o cla
 | **Plano**      |          | A semana e as atividades do dia; o que foi feito vira lançamento nas Horas               |
 | **Horas**      | `Ctrl+6` | O que foi feito em cada projeto, mês a mês, e relatório em PDF com a sua marca           |
 | **Assistente** | `Ctrl+7` | Chat com IA que lê e organiza seus arquivos, só dentro da biblioteca                     |
-| **Notas**      | `Ctrl+4` | Notas em Markdown, texto ou código, com pastas, tags, busca e prévia                     |
+| **Notas**      | `Ctrl+4` | Notas em Markdown, texto ou código, com pastas, tags, busca e índice                     |
 | **Wiki**       | `Ctrl+8` | Cofres do Obsidian: `[[links]]`, imagens, Mermaid, índice e "Citada em"                  |
 | **Docs**       | `Ctrl+9` | Documentos técnicos com modelo (ADR, RFC, postmortem, runbook…) e PDF                    |
 | **E-mail**     | menu     | Todas as contas (Gmail e IMAP): pessoas primeiro, avisos à parte, com ligação ao Plano   |
@@ -79,7 +79,7 @@ Detalhes e as regras de alcance em [docs/ASSISTENTE.md](docs/ASSISTENTE.md).
 
 ![Docs, tema claro (Papel)](docs/screenshots/claro/06-docs.png)
 
-- **Notas:** pastas e subpastas de verdade, que abrem no lugar e aceitam arrastar, tags no cabeçalho do arquivo (`tags: [api, ideia]`) e prévia ao lado.
+- **Notas:** pastas e subpastas de verdade, que abrem no lugar e aceitam arrastar, tags no cabeçalho do arquivo (`tags: [api, ideia]`). As de Markdown são escritas já formatadas, como no Obsidian; as de texto comum ganham cor em títulos, links, datas e comandos sem mudar o arquivo; e as de código usam as cores da linguagem, mesmo salvas como `.txt`.
 - **Wiki:** abre um cofre do Obsidian como ele é: `[[nota]]`, `[[nota#título|texto]]`, `![[imagem.png|300]]`, `==marcado==`, callouts, tarefas clicáveis e blocos ` ```mermaid `.
 - **Docs:** 31 modelos (ADR, RFC, postmortem, runbook…), situação (rascunho, em revisão, aprovado…), conferência das seções, anexos e PDF com capa. Seus próprios modelos ficam em `Docs/Modelos`.
 

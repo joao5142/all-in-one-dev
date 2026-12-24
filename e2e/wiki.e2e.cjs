@@ -202,7 +202,7 @@ Fim.
   await page.waitForTimeout(1300)
   const note = fs.readFileSync(path.join(root, 'Notas/Dev/Print.md'), 'utf8')
   ok('Notas: print colado', /!\[Pasted image \d{14}\]\(<anexos\/Pasted image \d{14}\.png>\)/.test(note), note)
-  ok('Notas: aparece na prévia', (await notes.locator('article img[src^="data:"]').count()) === 1)
+  ok('Notas: aparece no texto', (await notes.locator('.cm-lp-image img[src^="data:"]').count()) === 1)
   ok('Notas: a pasta de anexos não polui a lista', (await notes.getByText('anexos', { exact: true }).count()) === 0) // prettier-ignore
   await page.screenshot({ path: OUT + '/4-notas.png' })
 

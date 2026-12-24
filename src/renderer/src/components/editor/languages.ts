@@ -306,3 +306,32 @@ export const codeHighlight = HighlightStyle.define([
   { tag: t.monospace, color: 'rgb(var(--syn-string))' },
   { tag: t.invalid, color: 'rgb(var(--danger))' },
 ])
+
+/**
+ * Código dentro de uma nota: as mesmas cores, com os comandos em negrito e os comentários em pé,
+ * que ali costumam ser texto para ler.
+ */
+export const noteHighlight = HighlightStyle.define([
+  ...CODE_COLORS.map((c) =>
+    'fontStyle' in c
+      ? { tag: c.tag, color: 'rgb(var(--ink-muted))' }
+      : c === CODE_COLORS[0]
+        ? { ...c, fontWeight: '600' }
+        : c,
+  ),
+  { tag: t.special(t.name), color: 'rgb(var(--syn-attr))' },
+  { tag: [t.meta, t.processingInstruction, t.documentMeta], color: 'rgb(var(--ink-faint))' },
+  { tag: t.heading, fontWeight: '600', color: 'rgb(var(--hue))' },
+  { tag: [t.link, t.url], color: 'rgb(var(--syn-tag))' },
+  { tag: t.strong, fontWeight: '600' },
+  { tag: t.emphasis, fontStyle: 'italic' },
+  { tag: t.list, color: 'rgb(var(--hue))' },
+  { tag: t.monospace, color: 'rgb(var(--syn-attr))' },
+])
+
+/** Linguagem de uma nota: pelo id do app ("sql") ou pela extensão do arquivo ("py", "cs"). */
+export async function loadNoteLanguage(name: string): Promise<Extension> {
+  if (name === 'markdown') return languageExtension(name)
+  const found = LanguageDescription.matchLanguageName(codeLanguages, name, false)
+  return found ? (found.support ?? found.load()) : []
+}

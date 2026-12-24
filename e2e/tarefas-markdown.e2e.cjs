@@ -67,30 +67,27 @@ const nav = (page, name) =>
     JSON.stringify(d),
   )
 
-  // Notas, prévia
+  // Notas, no Formatado e na prévia
   fs.writeFileSync(path.join(root, 'Notas/Lista.md'), md)
   await nav(page, 'Notas')
   await page.waitForTimeout(600)
   await page.locator('[data-tool="notes"] button:visible:has-text("Lista")').first().click()
   await page.waitForTimeout(500)
-  const prevBtn = page
-    .locator('[data-tool="notes"] button[aria-pressed]:visible', { hasText: /Prévia|Lado a lado|Dividir/ })
-    .first()
-  if (await prevBtn.count()) await prevBtn.click()
-  await page.waitForTimeout(400)
-  const n = page.locator('[data-tool="notes"] .md-task', { hasText: 'segunda' })
-  if (await n.count()) {
-    await n.click({ position: { x: 30, y: 8 } })
-    await page.waitForTimeout(1500)
-    ok(
-      'Notas: prévia marca no arquivo',
-      fs.readFileSync(path.join(root, 'Notas/Lista.md'), 'utf8').includes('- [x] segunda'),
-    )
-  } else
-    console.log(
-      '-- Notas: prévia não encontrada pelo teste',
-      await page.locator('[data-tool="notes"] button[aria-pressed]:visible').allTextContents(),
-    )
+  await page.locator('[data-tool="notes"] .cm-lp-task').nth(1).click()
+  await page.waitForTimeout(1200)
+  ok(
+    'Notas: a caixa marca no arquivo',
+    fs.readFileSync(path.join(root, 'Notas/Lista.md'), 'utf8').includes('- [x] segunda'),
+  )
+  // Com a prévia ao lado, clicar na linha também marca
+  await page.locator('[data-tool="notes"]').getByRole('button', { name: 'Mais ações' }).click()
+  await page.getByRole('menuitem', { name: 'Markdown com a prévia ao lado' }).click()
+  await page.locator('[data-tool="notes"] .md-task', { hasText: 'primeira' }).click()
+  await page.waitForTimeout(1200)
+  ok(
+    'Notas: a prévia marca no arquivo',
+    fs.readFileSync(path.join(root, 'Notas/Lista.md'), 'utf8').includes('- [x] primeira'),
+  )
   console.log('erros:', JSON.stringify(errors))
   await app.close()
 })().catch((e) => {

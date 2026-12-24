@@ -81,6 +81,7 @@ export function NotesTool() {
   usePathChange(AREA, (from, to) => {
     const next = remapPath(useNotes.getState().openPath, from, to)
     if (next !== useNotes.getState().openPath) notes.setOpenPath(next)
+    notes.remapTypes((p) => remapPath(p, from, to))
   })
   useTransfer('notes', async (t) => {
     const name = `${t.name || 'Nota enviada'}.md`
@@ -93,7 +94,6 @@ export function NotesTool() {
 
   const create = async (kind: 'md' | 'txt' | 'code', into = folder) => {
     let name = kind === 'txt' ? 'Nova nota.txt' : 'Nova nota.md'
-    let initial = kind === 'md' ? '# Nova nota\n\n' : ''
     if (kind === 'code') {
       const typed = await prompt({
         title: 'Nova nota de código',
@@ -103,9 +103,8 @@ export function NotesTool() {
       })
       if (!typed) return
       name = typed
-      initial = ''
     }
-    const path = await useLibrary.getState().createFile(AREA, into, name, initial)
+    const path = await useLibrary.getState().createFile(AREA, into, name, '')
     if (path) await open(path)
   }
 
@@ -156,7 +155,7 @@ export function NotesTool() {
       { label: 'Excluir', icon: <Trash2 size={14} />, danger: true, onSelect: () => void trash(note.path) },
     ])
 
-  const preview = useNotes((s) => s.preview)
+  const view = useNotes((s) => s.view)
   const isMarkdown = !!openPath && /\.md$/i.test(openPath)
   const noteName = openPath ? stripExt(baseName(openPath)) : null
 
@@ -174,11 +173,6 @@ export function NotesTool() {
         }
         actions={
           <>
-            {isMarkdown && (
-              <Button onClick={() => notes.setPreview(preview === 'preview' ? 'edit' : 'preview')}>
-                {preview === 'preview' ? 'Editar' : 'Prévia'}
-              </Button>
-            )}
             <Button variant="primary" icon={<Plus size={14} />} onClick={() => void create('md')}>
               Nova nota
             </Button>
@@ -190,8 +184,8 @@ export function NotesTool() {
           ...(isMarkdown
             ? [
                 {
-                  label: preview === 'split' ? 'Só o editor' : 'Editor e prévia lado a lado',
-                  onSelect: () => notes.setPreview(preview === 'split' ? 'edit' : 'split'),
+                  label: view === 'split' ? 'Fechar a prévia ao lado' : 'Markdown com a prévia ao lado',
+                  onSelect: () => notes.setView(view === 'split' ? 'live' : 'split'),
                 },
               ]
             : []),

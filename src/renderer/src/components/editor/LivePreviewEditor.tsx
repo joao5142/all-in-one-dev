@@ -1,9 +1,10 @@
 import { useEffect, useRef, type MutableRefObject } from 'react'
 import { EditorState } from '@codemirror/state'
-import { EditorView, keymap } from '@codemirror/view'
+import { EditorView, keymap, placeholder as placeholderExt } from '@codemirror/view'
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { cn } from '@/lib/cn'
+import { currentLine, onLine } from './current-line'
 import { editorApi, type EditorApi } from './editor-api'
 import { codeLanguages } from './languages'
 import { livePreview, type LivePreviewOptions } from './live-preview'
@@ -14,6 +15,9 @@ interface LivePreviewEditorProps extends LivePreviewOptions {
   label: string
   className?: string
   autoFocus?: boolean
+  placeholder?: string
+  /** Em que linha o cursor está (0 = primeira). */
+  onCursorLine?: (line: number) => void
   /** Recebe os comandos do editor (inserir texto, ir para uma linha) enquanto ele existir. */
   apiRef?: MutableRefObject<EditorApi | null>
 }
@@ -29,14 +33,18 @@ export function LivePreviewEditor({
   className,
   autoFocus,
   apiRef,
+  placeholder,
+  onCursorLine,
   resolveImage,
   openLink,
 }: LivePreviewEditorProps) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   // As funções mudam a cada render; o editor lê sempre a mais nova.
-  const latest = useRef({ onChange, resolveImage, openLink })
-  latest.current = { onChange, resolveImage, openLink }
+  const latest = useRef({ onChange, onCursorLine, resolveImage, openLink })
+  /** Último texto que saiu daqui: não volta para dentro (o cabeçalho da nota pode mudar o que volta). */
+  const emitted = useRef(value)
+  latest.current = { onChange, onCursorLine, resolveImage, openLink }
 
   useEffect(() => {
     const v = new EditorView({
@@ -51,9 +59,14 @@ export function LivePreviewEditor({
             resolveImage: (t) => latest.current.resolveImage(t),
             openLink: (t, h, n) => latest.current.openLink(t, h, n),
           }),
+          currentLine,
+          onLine((line) => latest.current.onCursorLine?.(line)),
+          placeholder ? placeholderExt(placeholder) : [],
           EditorView.contentAttributes.of({ 'aria-label': label, spellcheck: 'true', lang: 'pt-BR' }),
           EditorView.updateListener.of((u) => {
-            if (u.docChanged) latest.current.onChange(u.state.doc.toString())
+            if (!u.docChanged) return
+            emitted.current = u.state.doc.toString()
+            latest.current.onChange(emitted.current)
           }),
         ],
       }),
@@ -73,7 +86,9 @@ export function LivePreviewEditor({
   // Texto mudou por fora (ex.: arquivo alterado no disco): substitui sem perder o editor.
   useEffect(() => {
     const v = view.current
-    if (v && v.state.doc.toString() !== value)
+    if (!v || value === emitted.current) return
+    emitted.current = value
+    if (v.state.doc.toString() !== value)
       v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: value } })
   }, [value])
 
