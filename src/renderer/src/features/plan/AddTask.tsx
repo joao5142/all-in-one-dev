@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { formatMinutes, useTasks } from '@/features/focus'
 import { cn } from '@/lib/cn'
+import { FrontPicker } from './FrontPicker'
 import { frontStyle } from './front-tone'
 import { PARTS, parsePlanInput, relativeDay } from './plan-logic'
 import { usePlan } from './plan-store'
@@ -12,20 +13,24 @@ interface AddTaskProps {
   day?: string
   placeholder: string
   className?: string
+  /** Primeira linha de uma folha: sem moldura e com a escolha da categoria. */
+  bare?: boolean
 }
 
 /** Um campo só: mostra o que entendeu antes de criar. */
-export function AddTask({ today, day, placeholder, className }: AddTaskProps) {
+export function AddTask({ today, day, placeholder, className, bare }: AddTaskProps) {
   const [text, setText] = useState('')
+  const [chosen, setChosen] = useState<string | undefined>()
   const fronts = usePlan((s) => s.fronts)
   const { text: clean, tags, priority, ...plan } = parsePlanInput(text, today, fronts)
-  const front = fronts.find((f) => f.id === plan.front)
+  // O que está escrito ("#portal") vale mais que a bolinha.
+  const front = fronts.find((f) => f.id === (plan.front ?? chosen) && !f.archived)
   const target = plan.day ?? day
 
   const submit = () => {
     if (!clean) return
     const { add, move } = useTasks.getState()
-    const id = add(clean, priority ?? 'media', tags, { ...plan, day: target })
+    const id = add(clean, priority ?? 'media', tags, { ...plan, front: front?.id, day: target })
     // No fim da lista: a ordem em que você escreve é a ordem do dia.
     if (id) move(id, null)
     setText('')
@@ -48,8 +53,15 @@ export function AddTask({ today, day, placeholder, className }: AddTaskProps) {
         submit()
       }}
     >
-      <label className="flex h-10 items-center gap-2.5 rounded-[10px] border border-line bg-surface-1 px-3 focus-within:border-ink-faint">
-        <Plus size={16} className="flex-none text-ink-muted" />
+      <div
+        className={cn(
+          'flex items-center',
+          bare
+            ? 'h-[54px] gap-3.5 px-5'
+            : 'h-10 gap-2.5 rounded-[10px] border border-line bg-surface-1 px-3 focus-within:border-ink-faint',
+        )}
+      >
+        <Plus size={16} className={cn('flex-none text-ink-muted', bare && 'mx-px')} />
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -57,15 +69,27 @@ export function AddTask({ today, day, placeholder, className }: AddTaskProps) {
           placeholder={placeholder}
           className="h-full min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-ink-faint"
         />
-      </label>
-      {(understood.length > 0 || front) && (
+        {bare && (
+          <FrontPicker
+            front={front}
+            subject="nova atividade"
+            label
+            onPick={setChosen}
+            className="h-8 px-2 text-xs text-ink-muted hover:bg-surface-2 @[560px]:w-[150px]"
+          />
+        )}
+      </div>
+      {(understood.length > 0 || (front && !bare)) && (
         <p
-          className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-1 text-xs text-ink-muted"
+          className={cn(
+            'flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-ink-muted',
+            bare ? '-mt-2 px-[53px] pb-3' : 'px-1',
+          )}
           aria-live="polite"
         >
-          {front && (
+          {front && !bare && (
             <span className="flex items-center gap-1.5" style={frontStyle(front)}>
-              <span aria-hidden="true" className="h-2 w-2 rounded-xs bg-[var(--front)]" />
+              <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-[var(--front)]" />
               {front.name}
             </span>
           )}

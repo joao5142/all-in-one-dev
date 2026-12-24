@@ -101,7 +101,7 @@ export function TaskDialog({ task, onClose }: { task: Task; onClose: () => void 
               className={INPUT}
             />
           </Field>
-          <Field label="Frente">
+          <Field label="Categoria">
             <select value={front} onChange={(e) => setFront(e.target.value)} className={INPUT}>
               <option value="">Nenhuma</option>
               {fronts.map((f) => (

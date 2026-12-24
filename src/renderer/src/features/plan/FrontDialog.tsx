@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Flag } from 'lucide-react'
+import { Tag } from 'lucide-react'
 import type { HoursProject } from '@shared/hours'
 import { useTasks } from '@/features/focus'
 import { Button } from '@/components/ui/Button'
@@ -11,15 +11,39 @@ import { Field, INPUT } from './Field'
 import { frontStyle } from './front-tone'
 import type { Front } from './plan-logic'
 import { FRONT_TONES, usePlan } from './plan-store'
+import { usePlanUi } from './plan-ui'
 
-const TONE_NAMES = ['Azul', 'Verde', 'Âmbar', 'Roxo', 'Vinho', 'Oliva', 'Petróleo']
+const TONE_NAMES = [
+  'Azul',
+  'Verde',
+  'Âmbar',
+  'Roxo',
+  'Vinho',
+  'Oliva',
+  'Petróleo',
+  'Rosa',
+  'Ferrugem',
+  'Grafite',
+]
 
-export function FrontDialog({ front, onClose }: { front: Front | null; onClose: () => void }) {
+export function FrontDialog({
+  front,
+  onSaved,
+  onClose,
+}: {
+  front: Front | null
+  onSaved?: (id: string) => void
+  onClose: () => void
+}) {
   const fronts = usePlan((s) => s.fronts)
   const [name, setName] = useState(front?.name ?? '')
   const [tone, setTone] = useState(
     () =>
-      front?.tone ?? [0, 1, 2, 3, 4, 5, 6].find((i) => !fronts.some((f) => !f.archived && f.tone === i)) ?? 0,
+      front?.tone ??
+      Array.from({ length: FRONT_TONES }, (_, i) => i).find(
+        (i) => !fronts.some((f) => !f.archived && f.tone === i),
+      ) ??
+      0,
   )
   const [project, setProject] = useState(front?.hoursProject ?? '')
   const [projects, setProjects] = useState<HoursProject[]>([])
@@ -37,23 +61,24 @@ export function FrontDialog({ front, onClose }: { front: Front | null; onClose: 
     if (!front) return
     const count = useTasks.getState().tasks.filter((t) => t.front === front.id).length
     const ok = await confirm({
-      title: `Excluir a frente ${front.name}?`,
+      title: `Excluir a categoria ${front.name}?`,
       message: count
-        ? 'As atividades dela continuam no Plano, sem frente. O que cada semana entregou é apagado.'
+        ? 'As atividades dela continuam no Plano, sem categoria. O que cada semana entregou é apagado.'
         : 'O que cada semana entregou é apagado.',
       confirmLabel: 'Excluir',
       danger: true,
     })
     if (!ok) return
     usePlan.getState().removeFront(front.id)
+    usePlanUi.setState({ filter: null })
     onClose()
   }
 
   return (
     <Modal
-      title={front ? 'Editar frente' : 'Nova frente'}
-      subtitle="Um cliente, um produto ou a própria empresa"
-      icon={<Flag size={18} />}
+      title={front ? 'Editar categoria' : 'Nova categoria'}
+      subtitle="Um cliente, um produto, reuniões, pessoal"
+      icon={<Tag size={18} />}
       onClose={onClose}
       footerStart={
         front && (
@@ -61,6 +86,7 @@ export function FrontDialog({ front, onClose }: { front: Front | null; onClose: 
             <Button
               onClick={() => {
                 usePlan.getState().saveFront({ ...front, archived: true })
+                usePlanUi.setState({ filter: null })
                 onClose()
               }}
             >
@@ -87,7 +113,10 @@ export function FrontDialog({ front, onClose }: { front: Front | null; onClose: 
         onSubmit={(e) => {
           e.preventDefault()
           if (!name.trim()) return
-          usePlan.getState().saveFront({ id: front?.id, name, tone, hoursProject: project || null })
+          const id = usePlan
+            .getState()
+            .saveFront({ id: front?.id, name, tone, hoursProject: project || null })
+          onSaved?.(id)
           onClose()
         }}
       >
@@ -102,7 +131,7 @@ export function FrontDialog({ front, onClose }: { front: Front | null; onClose: 
         </Field>
         <div role="group" aria-label="Cor" className="flex flex-col gap-1.5">
           <span className="text-xs text-ink-muted">Cor</span>
-          <div className="flex gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
             {Array.from({ length: FRONT_TONES }, (_, i) => (
               <button
                 key={i}

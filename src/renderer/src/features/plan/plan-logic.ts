@@ -1,11 +1,14 @@
 import { formatMinutes, parseTaskInput, type DayPart, type Task, type TaskPlan } from '@/features/focus'
 import { addDays, weekdayOf } from '@/lib/time'
 
-/** Uma frente de trabalho (cliente, produto, a própria empresa), com o que ela entrega em cada semana. */
+/**
+ * Uma categoria do Plano: cliente, produto, reuniões, pessoal. Dá a cor às atividades.
+ * No código e nos arquivos salvos ela se chama "front" (antes era a "frente de trabalho").
+ */
 export interface Front {
   id: string
   name: string
-  /** Cor: índice de 0 a 6 (as mesmas das tags). */
+  /** Cor: índice de 0 a 9 (`--tag-N-fg` em globals.css; as 7 primeiras são as das tags). */
   tone: number
   /** Projeto das Horas onde o tempo dela é lançado. */
   hoursProject: string | null
@@ -124,11 +127,32 @@ export function weekendDrop(monday: string, today: string): string {
   return saturday < today ? addDays(monday, 6) : saturday
 }
 
-/** Quanto da frente foi feito na semana. */
-export function frontProgress(tasks: Task[], front: string, monday: string): { done: number; total: number } {
+export interface FrontProgress {
+  done: number
+  total: number
+  minutes: number
+}
+
+/** Quanto da categoria foi feito na semana, e o tempo que ela ocupa. */
+export function frontProgress(tasks: Task[], front: string, monday: string): FrontProgress {
   const end = addDays(monday, 6)
   const mine = tasks.filter((t) => t.front === front && t.day && t.day >= monday && t.day <= end)
-  return { done: mine.filter((t) => t.done).length, total: mine.length }
+  return { done: mine.filter((t) => t.done).length, total: mine.length, minutes: totalMinutes(mine) }
+}
+
+/** Uma fatia da barra de tempo. `front` vazio: sem categoria. */
+export interface Slice {
+  front: string
+  minutes: number
+}
+
+/** O tempo das atividades dividido por categoria, na ordem das categorias; o que não tem fica no fim. */
+export function timeByFront(tasks: Task[], fronts: Front[]): Slice[] {
+  const known = new Set(fronts.map((f) => f.id))
+  const of = (t: Task): string => (t.front && known.has(t.front) ? t.front : '')
+  return [...fronts.map((f) => f.id), '']
+    .map((front) => ({ front, minutes: totalMinutes(tasks.filter((t) => of(t) === front)) }))
+    .filter((s) => s.minutes > 0)
 }
 
 // ---------------------------------------------------------------- campo único
@@ -160,7 +184,7 @@ export interface ParsedPlan extends TaskPlan {
 }
 
 /**
- * Lê "revisar contrato 45min amanhã #portal": duração, dia, parte do dia, repetição, a frente
+ * Lê "revisar contrato 45min amanhã #portal": duração, dia, parte do dia, repetição, a categoria
  * (por "#", pelo começo do nome), tag e prioridade. O que não é reconhecido fica no texto.
  */
 export function parsePlanInput(input: string, today: string, fronts: Front[]): ParsedPlan {

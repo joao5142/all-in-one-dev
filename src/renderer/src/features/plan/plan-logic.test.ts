@@ -105,10 +105,26 @@ describe('tarefas', () => {
     expect(reopened).toHaveLength(1)
     expect(toggleTask(reopened, 'a', now)).toHaveLength(2)
   })
-  it('progresso da frente conta só a semana', () => {
-    const at = (id: string, day: string, done = false) => ({ ...task, id, day, done, front: 'p' })
+  it('progresso da categoria conta só a semana', () => {
+    const at = (id: string, day: string, done = false) => ({
+      ...task,
+      id,
+      day,
+      done,
+      front: 'p',
+      minutes: 30,
+    })
     const tasks = [at('1', '2026-12-21', true), at('2', '2026-12-27'), at('3', '2026-12-28')]
-    expect(L.frontProgress(tasks, 'p', '2026-12-21')).toEqual({ done: 1, total: 2 })
+    expect(L.frontProgress(tasks, 'p', '2026-12-21')).toEqual({ done: 1, total: 2, minutes: 60 })
+  })
+  it('divide o tempo por categoria; o que não tem, ou foi apagada, fica no fim', () => {
+    const at = (id: string, front: string | undefined, minutes?: number) => ({ ...task, id, front, minutes })
+    const tasks = [at('1', undefined, 20), at('2', 'r', 60), at('3', 'p', 30), at('4', 'apagada', 10), at('5', 'p')] // prettier-ignore
+    expect(L.timeByFront(tasks, fronts)).toEqual([
+      { front: 'p', minutes: 30 },
+      { front: 'r', minutes: 60 },
+      { front: '', minutes: 30 },
+    ])
   })
   it('tempo de foco por tarefa e dia', () => {
     const e = (minutes: number, taskId: string, kind: 'tree' | 'dead' = 'tree') => ({ date: now.toISOString(), minutes, kind, taskId }) // prettier-ignore

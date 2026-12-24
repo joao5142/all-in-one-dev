@@ -17,9 +17,11 @@ import { SectionLabel } from '@/components/ui/Status'
 import { cn } from '@/lib/cn'
 import { addDays, formatClock } from '@/lib/time'
 import { AddTask } from './AddTask'
+import { FrontPicker, NO_FRONT, TimeBar } from './FrontPicker'
 import { frontStyle } from './front-tone'
-import { PARTS, capacityOf, dayTitle, holidayOf, isLate, nextWorkday, partOf, relativeDay, totalMinutes } from './plan-logic' // prettier-ignore
+import { PARTS, capacityOf, dayTitle, holidayOf, isLate, nextWorkday, partOf, relativeDay, timeByFront, totalMinutes, type Front, type Slice } from './plan-logic' // prettier-ignore
 import { usePlan } from './plan-store'
+import { usePlanUi } from './plan-ui'
 import { TaskCheck } from './TaskCheck'
 import { taskMenu } from './task-menu'
 
@@ -38,6 +40,8 @@ export function DayView({ day, today, onEdit, onCloseDay, onCapacity }: DayViewP
   const items = tasks.filter((t) => t.day === day)
   const done = items.filter((t) => t.done)
   const open = items.filter((t) => !t.done)
+  const settings = usePlan((s) => s.capacity)
+  const fronts = usePlan((s) => s.fronts)
   const late = day === today ? tasks.filter((t) => isLate(t, today)) : []
   const holiday = holidayOf(day)
   const missing = totalMinutes(open)
@@ -50,67 +54,137 @@ export function DayView({ day, today, onEdit, onCloseDay, onCapacity }: DayViewP
         : 'Tudo feito.'
       : `${done.length} de ${items.length} ${items.length === 1 ? 'feita' : 'feitas'}.${missing ? ` Faltam ${formatMinutes(missing)}.` : ''}`
 
+  const filter = usePlanUi((s) => s.filter)
+  const capacity = capacityOf(day, settings)
+  const used = totalMinutes(items)
+  const unknown = items.filter((t) => !t.minutes).length
+  const slices = timeByFront(items, fronts)
+
   return (
-    <div className="flex min-h-0 flex-1">
-      <div className="min-w-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex max-w-[860px] flex-col gap-6 px-8 py-7">
-          <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-            <div className="min-w-0 flex-1">
-              <h2 className="text-[26px] font-semibold leading-tight">{dayTitle(day)}</h2>
-              <p className="mt-0.5 text-[15px] text-ink-muted">
-                {holiday ? `${holiday}. ` : ''}
-                {summary}
-              </p>
-            </div>
-            {day <= today && items.length > 0 && (
-              <Button icon={<Moon size={14} />} onClick={onCloseDay}>
-                Fechar o dia
+    <div className="@container min-h-0 flex-1 overflow-y-auto">
+      <div className="mx-auto flex max-w-[1240px] flex-col gap-6 px-8 py-7">
+        <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-[26px] font-semibold leading-tight">{dayTitle(day)}</h2>
+            <p className="mt-0.5 text-[15px] text-ink-muted">
+              {holiday ? `${holiday}. ` : ''}
+              {summary}
+            </p>
+          </div>
+          {day <= today && items.length > 0 && (
+            <Button icon={<Moon size={14} />} onClick={onCloseDay}>
+              Fechar o dia
+            </Button>
+          )}
+        </div>
+
+        <section aria-label="Para onde vai o dia" className="flex flex-col gap-2">
+          <TimeBar slices={slices} fronts={fronts} total={capacity} filter={filter} className="h-2.5" />
+          <div className="-mx-2 flex flex-wrap items-center gap-x-1 text-[13px]">
+            {slices.map((s) => (
+              <SliceButton key={s.front} slice={s} front={fronts.find((f) => f.id === s.front)} />
+            ))}
+            {filter !== null && (
+              <Button size="sm" variant="ghost" onClick={() => usePlanUi.setState({ filter: null })}>
+                Mostrar todas
               </Button>
             )}
+            <span className="flex-1" />
+            <button
+              type="button"
+              onClick={() => onCapacity(day)}
+              title="Mudar o tempo deste dia"
+              className={cn(
+                'h-7 rounded-md px-2 hover:bg-surface-2',
+                used > capacity && capacity > 0 ? 'text-warn' : 'text-ink-muted hover:text-ink',
+              )}
+            >
+              {[
+                capacity
+                  ? `${formatMinutes(used)} de ${formatMinutes(capacity)}`
+                  : used
+                    ? formatMinutes(used)
+                    : 'Folga',
+                capacity > 0 &&
+                  (used > capacity
+                    ? `passou ${formatMinutes(used - capacity)}`
+                    : `sobra ${formatMinutes(capacity - used)}`),
+                unknown > 0 && `${unknown} sem duração`,
+              ]
+                .filter(Boolean)
+                .join(', ')}
+            </button>
+          </div>
+        </section>
+
+        <div className="grid items-start gap-6 @[820px]:grid-cols-[minmax(0,1fr)_300px]">
+          <div className="@container overflow-hidden rounded-2xl border border-line bg-surface-1">
+            <AddTask
+              bare
+              today={today}
+              day={day}
+              placeholder="Nova atividade… ex.: revisar contrato 45min amanhã #portal"
+            />
+            {late.length > 0 && (
+              <section aria-label="Ficou de outros dias">
+                <h3 className={cn(HEAD, 'text-warn')}>
+                  <span className="flex-1">Ficou de outros dias</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const ids = new Set(late.map((t) => t.id))
+                      useTasks.setState({
+                        tasks: useTasks
+                          .getState()
+                          .tasks.map((t) => (ids.has(t.id) ? { ...t, day: today } : t)),
+                      })
+                    }}
+                    className="font-medium text-ink-muted hover:text-ink hover:underline"
+                  >
+                    Trazer para hoje
+                  </button>
+                </h3>
+                {late.map((t) => (
+                  <Row key={t.id} task={t} today={today} onEdit={onEdit} />
+                ))}
+              </section>
+            )}
+            {PARTS.map((p) => {
+              const mine = items.filter((t) => partOf(t) === p.id)
+              return <Part key={p.id} part={p} items={mine} day={day} today={today} onEdit={onEdit} />
+            })}
           </div>
 
-          <AddTask
-            today={today}
-            day={day}
-            placeholder="Nova atividade… ex.: revisar contrato 45min amanhã #portal"
-          />
-
-          {late.length > 0 && (
-            <section aria-label="Ficou de outros dias">
-              <h3 className="mb-0.5 flex items-center text-xs font-semibold text-warn">
-                <span className="flex-1">Ficou de outros dias</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const ids = new Set(late.map((t) => t.id))
-                    useTasks.setState({
-                      tasks: useTasks.getState().tasks.map((t) => (ids.has(t.id) ? { ...t, day: today } : t)),
-                    })
-                  }}
-                  className="font-medium text-ink-muted hover:text-ink hover:underline"
-                >
-                  Trazer para hoje
-                </button>
-              </h3>
-              {late.map((t) => (
-                <Row key={t.id} task={t} today={today} onEdit={onEdit} />
-              ))}
-            </section>
-          )}
-
-          {PARTS.map((p) => {
-            const mine = items.filter((t) => partOf(t) === p.id)
-            return <Part key={p.id} part={p} items={mine} day={day} today={today} onEdit={onEdit} />
-          })}
+          <aside aria-label="Ao lado do dia" className="grid gap-7 @[560px]:max-[1100px]:grid-cols-2">
+            <FocusCard next={day === today ? open[0] : undefined} />
+            <NextDay day={day} today={today} tasks={tasks} />
+          </aside>
         </div>
       </div>
-
-      <aside className="hidden w-[320px] flex-none flex-col gap-7 overflow-y-auto border-l border-line px-6 py-7 lg:flex">
-        <FocusCard next={day === today ? open[0] : undefined} />
-        <Capacity day={day} items={items} onCapacity={() => onCapacity(day)} />
-        <NextDay day={day} today={today} tasks={tasks} />
-      </aside>
     </div>
+  )
+}
+
+const HEAD =
+  'flex h-[38px] items-center border-t border-line bg-surface-2/50 px-5 text-xs font-semibold text-ink-muted'
+
+function SliceButton({ slice, front }: { slice: Slice; front?: Front }) {
+  const on = usePlanUi((s) => s.filter === slice.front)
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={() => usePlanUi.getState().toggleFilter(slice.front)}
+      style={frontStyle(front)}
+      className={cn(
+        'flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md px-2',
+        on ? 'bg-[var(--front-bg)]' : 'hover:bg-surface-2',
+      )}
+    >
+      <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-[var(--front)]" />
+      {front?.name ?? NO_FRONT}
+      <span className="tabular-nums text-ink-muted">{formatMinutes(slice.minutes)}</span>
+    </button>
   )
 }
 
@@ -150,17 +224,17 @@ function Part({
         const id = e.dataTransfer.getData(DRAG)
         if (id) drop(id, null)
       }}
-      className={cn('rounded-lg', over && 'bg-hue/5 outline-2 outline-hue/40')}
+      className={cn(over && 'bg-hue/5 outline-2 -outline-offset-2 outline-hue/40')}
     >
-      <h3 className="mb-0.5 flex text-xs font-semibold text-ink-faint">
+      <h3 className={HEAD}>
         <span className="flex-1">{part.label}</span>
-        {total > 0 && formatMinutes(total)}
+        {total > 0 && <span className="font-normal tabular-nums">{formatMinutes(total)}</span>}
       </h3>
       {items.map((t) => (
         <Row key={t.id} task={t} today={today} onEdit={onEdit} onDropBefore={(id) => drop(id, t.id)} />
       ))}
       {items.length === 0 && (
-        <p className="border-b border-line py-2.5 text-[13px] text-ink-faint">Arraste ou adicione aqui.</p>
+        <p className="border-t border-line px-5 py-3 text-[13px] text-ink-faint">Arraste ou adicione aqui.</p>
       )}
     </section>
   )
@@ -180,7 +254,8 @@ function Row({
   const front = usePlan((s) => s.fronts.find((f) => f.id === task.front))
   const focusing = useTimer((s) => s.activeTaskId === task.id && s.status !== 'idle')
   const late = isLate(task, today)
-  const meta = [front?.name, late && `era para ${relativeDay(task.day!, today)}`, ...task.tags.map((t) => `#${t}`)].filter(Boolean) // prettier-ignore
+  const faded = usePlanUi((s) => s.filter !== null && s.filter !== (front?.id ?? ''))
+  const meta = [late && `era para ${relativeDay(task.day!, today)}`, ...task.tags.map((t) => `#${t}`)].filter(Boolean) // prettier-ignore
   return (
     <div
       draggable
@@ -198,55 +273,56 @@ function Row({
         onDropBefore(id)
       }}
       onContextMenu={(e) => openContextMenu(e, taskMenu(task, today, onEdit))}
-      className="group flex items-start gap-3 border-b border-line py-3"
+      className={cn(
+        'group flex min-h-[54px] items-center gap-3.5 border-t border-line py-2 pl-5 pr-3 transition-opacity hover:bg-surface-2/40',
+        faded && 'opacity-30',
+      )}
     >
       <TaskCheck task={task} large />
-      <button
-        type="button"
-        onClick={() => onEdit(task)}
-        className={cn('min-w-0 flex-1 text-left', task.done && 'opacity-60')}
-      >
+      <button type="button" onClick={() => onEdit(task)} className="min-w-0 flex-1 text-left">
         <span
           className={cn(
             'block text-[15px] leading-snug [overflow-wrap:anywhere]',
-            task.done && 'line-through',
+            task.done && 'text-ink-muted line-through',
           )}
         >
           {task.text}
         </span>
         {(meta.length > 0 || task.weekly !== undefined) && (
           <span className="mt-0.5 flex items-center gap-2 text-xs text-ink-muted">
-            {front && <span aria-hidden="true" className="h-2 w-2 flex-none rounded-xs bg-[var(--front)]" />}
             <span className="truncate">{meta.join(' · ')}</span>
             {task.weekly !== undefined && <Repeat size={12} aria-label="Repete toda semana" />}
           </span>
         )}
       </button>
-      {task.minutes ? (
-        <span
-          className={cn('flex-none pt-0.5 font-mono text-[13px] text-ink-muted', task.done && 'opacity-60')}
-        >
-          {formatMinutes(task.minutes)}
-        </span>
-      ) : null}
       {!task.done && (
         <button
           type="button"
           onClick={() => (focusing ? useNav.getState().go('focus') : focusOn(task.id))}
           className={cn(
-            'inline-flex h-7 flex-none items-center gap-1.5 rounded-lg border px-2 text-xs font-medium',
+            'inline-flex h-7 flex-none items-center gap-1.5 rounded-lg px-2 text-xs font-medium',
             focusing
-              ? 'border-transparent bg-hue-focus text-on-accent hover:brightness-110'
-              : 'border-line bg-surface-2 text-ink hover:bg-surface-3',
+              ? 'bg-hue-focus text-on-accent hover:brightness-110'
+              : 'text-ink-muted opacity-0 hover:bg-surface-3 hover:text-ink focus-visible:opacity-100 group-hover:opacity-100',
           )}
         >
           <Play size={12} />
           {focusing ? 'Focando' : 'Focar'}
         </button>
       )}
+      <FrontPicker
+        front={front}
+        subject={task.text}
+        label
+        onPick={(id) => useTasks.getState().update(task.id, { front: id })}
+        className="h-8 flex-none px-2 text-xs text-ink-muted hover:bg-surface-2 @[560px]:w-[150px]"
+      />
+      <span className="w-14 flex-none text-right text-[13px] tabular-nums text-ink-muted">
+        {task.minutes ? formatMinutes(task.minutes) : ''}
+      </span>
       <IconButton
         label="Mais ações"
-        className="opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
+        className="flex-none opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
         onClick={(e) => {
           const r = e.currentTarget.getBoundingClientRect()
           useContextMenu
@@ -261,6 +337,7 @@ function Row({
 }
 
 function FocusCard({ next }: { next?: Task }) {
+  const front = usePlan((s) => s.fronts.find((f) => f.id === next?.front))
   const status = useTimer((s) => s.status)
   const mode = useTimer((s) => s.mode)
   const duration = useTimer((s) => s.duration)
@@ -271,12 +348,22 @@ function FocusCard({ next }: { next?: Task }) {
     return (
       <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-5">
         <SectionLabel>Para começar</SectionLabel>
-        <p className="text-[15px] font-semibold leading-snug [overflow-wrap:anywhere]">{next.text}</p>
-        <div>
-          <Button icon={<Play size={13} />} onClick={() => focusOn(next.id)}>
-            Focar
-          </Button>
+        <div style={frontStyle(front)}>
+          <p className="text-lg font-semibold leading-snug [overflow-wrap:anywhere]">{next.text}</p>
+          <p className="flex items-center gap-2 pt-1 text-xs text-ink-muted">
+            <span aria-hidden="true" className="h-2.5 w-2.5 flex-none rounded-full bg-[var(--front)]" />
+            <span className="min-w-0 flex-1 truncate">{front?.name ?? NO_FRONT}</span>
+            {next.minutes ? formatMinutes(next.minutes) : ''}
+          </p>
         </div>
+        <button
+          type="button"
+          onClick={() => focusOn(next.id)}
+          className="flex h-9 items-center justify-center gap-2 rounded-lg bg-ink font-semibold text-bg hover:opacity-90"
+        >
+          <Play size={13} />
+          Focar
+        </button>
       </section>
     )
   }
@@ -306,55 +393,9 @@ function FocusCard({ next }: { next?: Task }) {
   )
 }
 
-function Capacity({ day, items, onCapacity }: { day: string; items: Task[]; onCapacity: () => void }) {
-  const settings = usePlan((s) => s.capacity)
-  const fronts = usePlan((s) => s.fronts)
-  const capacity = capacityOf(day, settings)
-  const used = totalMinutes(items)
-  const free = capacity - used
-  const unknown = items.filter((t) => !t.minutes).length
-  return (
-    <section>
-      <SectionLabel className="mb-3">Cabe no dia?</SectionLabel>
-      <div aria-hidden="true" className="flex h-3 gap-0.5 overflow-hidden rounded-[3px]">
-        {items
-          .filter((t) => t.minutes)
-          .map((t) => (
-            <span
-              key={t.id}
-              title={t.text}
-              style={{ ...frontStyle(fronts.find((f) => f.id === t.front)), flex: t.minutes }}
-              className={cn('rounded-[3px]', t.done ? 'bg-ink-faint/50' : 'bg-[var(--front)]')}
-            />
-          ))}
-        {(free > 0 || used === 0) && (
-          <span style={{ flex: Math.max(free, 1) }} className="rounded-[3px] bg-surface-3" />
-        )}
-      </div>
-      <div className="flex flex-wrap gap-x-3 pt-2 text-[13px] text-ink-muted">
-        <button
-          type="button"
-          onClick={onCapacity}
-          title="Mudar o tempo deste dia"
-          className="flex-1 text-left hover:text-ink"
-        >
-          {formatMinutes(used)} de {formatMinutes(capacity)}
-        </button>
-        <span className={free < 0 ? 'text-warn' : ''}>
-          {free < 0 ? `passou ${formatMinutes(-free)}` : `sobra ${formatMinutes(free)}`}
-        </span>
-      </div>
-      {unknown > 0 && (
-        <p className="pt-1 text-xs text-ink-faint">
-          {unknown === 1 ? '1 atividade sem duração' : `${unknown} atividades sem duração`}
-        </p>
-      )}
-    </section>
-  )
-}
-
 function NextDay({ day, today, tasks }: { day: string; today: string; tasks: Task[] }) {
   const next = nextWorkday(day)
+  const fronts = usePlan((s) => s.fronts)
   const items = tasks.filter((t) => t.day === next && !t.done)
   const between = holidayOf(addDays(day, 1))
   const name = relativeDay(next, today)
@@ -363,7 +404,15 @@ function NextDay({ day, today, tasks }: { day: string; today: string; tasks: Tas
       <SectionLabel className="mb-1">{name[0]!.toUpperCase() + name.slice(1)}</SectionLabel>
       {items.length === 0 && <p className="py-1.5 text-[13px] text-ink-muted">Nada planejado ainda.</p>}
       {items.map((t) => (
-        <div key={t.id} className="flex gap-2.5 border-b border-line py-2 text-[13px]">
+        <div
+          key={t.id}
+          style={frontStyle(fronts.find((f) => f.id === t.front))}
+          className="flex gap-2.5 border-t border-line py-2 text-[13px]"
+        >
+          <span
+            aria-hidden="true"
+            className="mt-[5px] h-2.5 w-2.5 flex-none rounded-full bg-[var(--front)]"
+          />
           <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{t.text}</span>
           {t.minutes ? (
             <span className="flex-none pt-px font-mono text-xs text-ink-muted">
