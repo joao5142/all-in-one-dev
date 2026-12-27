@@ -1,0 +1,9 @@
+# Quebras de linha sempre LF, em qualquer sistema. Sem isto, o Git no Windows troca para CRLF
+# e o `npm run format:check` acusa todos os arquivos.
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
+*.icns binary
+*.jpg binary
+*.woff2 binary

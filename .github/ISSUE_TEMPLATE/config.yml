@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Dúvida
+    url: https://github.com/joao5142/all-in-one-dev/discussions
+    about: Perguntas sobre o uso ou sobre o código vão nas Discussions.
+  - name: Falha de segurança
+    url: https://github.com/joao5142/all-in-one-dev/security/advisories/new
+    about: Não abra issue pública. Avise em particular (veja o SECURITY.md).
