@@ -2,6 +2,7 @@
 Título no padrão Conventional Commits: tipo(escopo): o que muda
 Ex.: feat(sql): exportar resultado em Excel · fix(wiki): nota abrindo vazia · chore(deps): fixar versões
 Tipos: feat, fix, docs, refactor, perf, test, build, ci, chore. Use "!" depois do tipo se quebrar algo (feat!: …).
+Primeira vez? O passo a passo está no CONTRIBUTING.md.
 -->
 
 ## O que muda
@@ -14,7 +15,7 @@ Tipos: feat, fix, docs, refactor, perf, test, build, ci, chore. Use "!" depois d
 
 ## Como testei
 
-- [ ] `npm run check` (tipos, lint e testes)
+- [ ] `npm run format` e `npm run check:ci` (auditoria, tipos, lint, testes, formatação e build)
 - [ ] `npm run e2e` (se mexeu em tela)
 - [ ] Testei no app: <!-- o que fez -->
 

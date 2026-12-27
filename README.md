@@ -187,16 +187,6 @@ Opcionais, só para algumas funções:
 - **MySQL/MariaDB ou PostgreSQL**: para o cliente SQL com banco em servidor. Para **SQLite** não precisa de nada: basta o arquivo.
 - **Claude Code ou Claude Desktop**: para lançar horas pelo Claude (MCP).
 
-## Fork e contribuições
-
-O projeto é aberto (licença MIT): faça um **fork** no GitHub (botão "Fork" no alto da página), clone o seu fork e mude o que quiser. Para mandar uma melhoria de volta, abra um pull request.
-
-O título do pull request segue o [Conventional Commits](https://www.conventionalcommits.org/pt-br/): `tipo(escopo): o que muda`, em português e no imperativo. Exemplos: `feat(sql): exportar resultado em Excel`, `fix(wiki): nota abrindo vazia`, `chore(deps): atualizar o Electron`. Os tipos mais usados são `feat` (função nova), `fix` (correção), `docs`, `refactor`, `test`, `ci` e `chore`. A descrição já abre com um modelo para preencher.
-
-Antes de abrir o pull request, rode `npm run check` (tipos, lint e testes). Para mudanças de tela, rode também os testes de ponta a ponta (`npm run e2e`, veja [e2e/README.md](e2e/README.md)). Nunca inclua o seu `.env`: ele já fica fora do git.
-
-As dependências ficam com a versão exata no `package.json` (sem `^` nem `~`), e o `.npmrc` só deixa instalar versões publicadas há pelo menos 7 dias. Ao adicionar um pacote com `npm install <pacote>`, ele já entra assim. Se o npm recusar uma versão recém-lançada (`ETARGET`), espere a semana passar em vez de desligar a regra.
-
 ## Rodar no seu computador
 
 ```bash
@@ -215,7 +205,8 @@ Outros comandos:
 
 ```bash
 npm start          # abre o build de produção (depois de npm run build)
-npm run check      # tipos + lint + testes de unidade (rode antes de mandar mudanças)
+npm run check      # tipos + lint + testes de unidade (rápido, para o dia a dia)
+npm run check:ci   # tudo o que o GitHub confere num pull request, menos os testes que abrem o app
 npm run e2e        # build + testes que abrem o app de verdade
 npm run format     # formata o código com Prettier
 ```
@@ -330,10 +321,19 @@ As camadas só importam as de baixo, e o `npm run lint` acusa quando alguém atr
 
 ## Como contribuir
 
-1. Abra uma issue contando o problema ou a ideia antes de um PR grande.
-2. Crie um branch, faça a mudança com testes (unidade ao lado do arquivo, `*.test.ts`; tela nova também em `e2e/`).
-3. Rode `npm run check` e, se mexeu em tela, `npm run e2e`. O GitHub roda os dois, mais o `npm audit` e o build, em cada pull request (`.github/workflows/ci.yml`).
-4. Textos da interface em português, diretos, sem jargão.
+O projeto é aberto (licença MIT): faça um fork e mude o que quiser. Para mandar uma melhoria de volta, o caminho é este:
+
+1. **Fork e clone.** Clique em "Fork" no alto da página do GitHub e clone o **seu** fork. Só o mantenedor grava no repositório original.
+2. **Rode o app:** `npm ci` e `npm run dev` (veja [Rodar no seu computador](#rodar-no-seu-computador)).
+3. **Crie um branch** a partir da `main`: `git checkout -b fix/nome-curto`.
+4. **Faça a mudança com testes:** de unidade ao lado do arquivo (`*.test.ts`); tela nova também em `e2e/`. Textos da interface em português, diretos, sem jargão.
+5. **Confira:** `npm run format` e `npm run check:ci`, que roda o mesmo que o GitHub confere em cada pull request (auditoria, tipos, lint, testes, formatação e build). Se mexeu em tela, rode também `npm run e2e`.
+6. **Envie:** commit no padrão `tipo(escopo): o que muda` (ex.: `fix(wiki): nota abrindo vazia`), `git push` para o seu fork e abra o pull request para a `main`. A descrição já abre com um modelo para preencher.
+7. **Depois:** o GitHub roda as verificações e o mantenedor revisa e faz o merge. Se pedirem ajuste, basta um novo commit no mesmo branch.
+
+O passo a passo completo, com todos os comandos, os erros mais comuns e como manter o fork em dia, está no **[CONTRIBUTING.md](CONTRIBUTING.md)**.
+
+Não programa? Também ajuda [abrir uma issue](https://github.com/joao5142/all-in-one-dev/issues/new/choose) contando um erro ou uma ideia. A issue é aberta neste repositório, não no fork, e não exige fork. Para falhas de segurança, siga o [SECURITY.md](SECURITY.md).
 
 ## Licença
 
