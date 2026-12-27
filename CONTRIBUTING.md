@@ -2,7 +2,7 @@
 
 Toda ajuda vale: contar um erro, sugerir uma melhoria, corrigir um texto ou mandar código. Este guia leva do zero até o pull request aceito, mesmo que seja a sua primeira contribuição em um projeto aberto.
 
-- **Achou um erro ou tem uma ideia?** [Abra uma issue](https://github.com/joao5142/all-in-one-dev/issues/new/choose). Não precisa saber programar.
+- **Achou um erro ou tem uma ideia?** [Abra uma issue](https://github.com/joao5142/all-in-one-dev/issues/new/choose) no repositório original, não no seu fork. Basta uma conta no GitHub: não precisa de fork nem de saber programar.
 - **Tem uma dúvida?** Pergunte nas [Discussions](https://github.com/joao5142/all-in-one-dev/discussions).
 - **Achou uma falha de segurança?** Não abra issue: siga o [SECURITY.md](SECURITY.md).
 - **Quer mandar código?** Siga os passos abaixo.
@@ -88,7 +88,7 @@ git checkout -b fix/nota-abrindo-vazia
 - **Ferramenta nova:** o passo a passo está em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#como-adicionar-uma-ferramenta).
 - **Testes:** todo comportamento novo ganha um teste de unidade ao lado do arquivo (`horas.ts` → `horas.test.ts`). Uma tela nova ganha também um teste em `e2e/` (veja [e2e/README.md](e2e/README.md)).
 - **Textos da interface:** em português, diretos e sem jargão.
-- **Mudança pequena:** um pull request resolve um assunto. Se a ideia for grande, abra uma issue antes para combinar o caminho e não perder trabalho.
+- **Mudança pequena:** um pull request resolve um assunto. Se a ideia for grande, abra antes uma issue no repositório original (`joao5142/all-in-one-dev`) para combinar o caminho e não perder trabalho.
 
 ## 6. Confira antes de enviar
 
@@ -130,7 +130,7 @@ Confira com `git status` antes do commit. O `.env` já fica fora do git; nunca i
 1. Depois do `git push`, abra o seu fork no GitHub. Aparece um aviso amarelo com o botão **Compare & pull request**: clique nele.
 2. Confira o destino: **base** `joao5142/all-in-one-dev`, branch `main`; **compare** o seu branch.
 3. **Título:** no mesmo formato do commit, por exemplo `fix(wiki): nota abrindo vazia`.
-4. **Descrição:** já abre com um modelo. Preencha o que muda, por quê e como testou, e marque os itens de segurança. Se mudou alguma tela, cole capturas de antes e depois.
+4. **Descrição:** já abre com um modelo. Preencha o que muda, por quê e como testou, e marque os itens de segurança. Se mudou alguma tela, cole capturas de antes e depois. Se o pull request resolve uma issue, escreva `Fecha #123` (o número dela) para o GitHub ligar os dois e fechá-la no merge.
 5. Deixe marcado **Allow edits by maintainers** e clique em **Create pull request**.
 
 ## 9. O que acontece depois

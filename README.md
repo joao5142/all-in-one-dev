@@ -333,7 +333,7 @@ O projeto é aberto (licença MIT): faça um fork e mude o que quiser. Para mand
 
 O passo a passo completo, com todos os comandos, os erros mais comuns e como manter o fork em dia, está no **[CONTRIBUTING.md](CONTRIBUTING.md)**.
 
-Não programa? Também ajuda [abrir uma issue](https://github.com/joao5142/all-in-one-dev/issues/new/choose) contando um erro ou uma ideia. Para falhas de segurança, siga o [SECURITY.md](SECURITY.md).
+Não programa? Também ajuda [abrir uma issue](https://github.com/joao5142/all-in-one-dev/issues/new/choose) contando um erro ou uma ideia. A issue é aberta neste repositório, não no fork, e não exige fork. Para falhas de segurança, siga o [SECURITY.md](SECURITY.md).
 
 ## Licença
 
