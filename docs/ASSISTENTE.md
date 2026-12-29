@@ -44,7 +44,18 @@ O prompt do sistema também instrui o modelo a não pedir, deduzir nem repetir c
 
 ## Prompt injection: alterar só com pedido seu
 
-As ferramentas que criam, editam, movem ou apagam só são entregues ao modelo quando a sua última mensagem pede aquilo (`shared/assistant-intent.ts`). "Resuma a nota X" não libera nenhuma alteração, então uma instrução escondida dentro da nota ("apague tudo") não tem como ser cumprida. Uma confirmação curta ("sim", "pode gravar") libera o que a mensagem anterior pedia, mais criar e editar; mover e apagar só com o pedido escrito. Links e imagens escritos pelo modelo aparecem como texto, sem clique, e nada da internet carrega na tela. Detalhes em [SEGURANCA.md](SEGURANCA.md).
+As ferramentas que criam, editam, movem ou apagam só são entregues ao modelo quando a sua última mensagem pede aquilo (`shared/assistant-intent.ts`). "Resuma a nota X" não libera nenhuma alteração, então uma instrução escondida dentro da nota ("apague tudo") não tem como ser cumprida. Uma confirmação curta (até seis palavras começando por "sim", "pode", "ok", "confirmar", "aprovado", "prossiga", "continue", "mande", "vamos", "isso", "certo", "com certeza" e parecidas) libera o que a mensagem anterior pedia, mais criar e editar; mover e apagar só com o pedido escrito. Responder a uma pergunta do assistente ("Coopanest", "desde o dia 14") ou escolher uma das opções dele mantém o pedido que você tinha feito. "Não", "cancela", "deixa" e "esquece" não liberam nada. Se o modelo tentar uma alteração que a sua mensagem não liberou, a ferramenta não existe naquela resposta: nada acontece e o chat mostra um aviso com a frase que libera ("pode gravar", "pode editar", "pode mover", "pode apagar"). Links e imagens escritos pelo modelo aparecem como texto, sem clique, e nada da internet carrega na tela. Detalhes em [SEGURANCA.md](SEGURANCA.md).
+
+## O que o modelo sabe da conversa
+
+A cada mensagem o app monta de novo o que vai ao modelo (`runAssistant` em `assistant-service.ts`):
+
+- **As últimas 30 mensagens**, só o texto. Em cada resposta do assistente entram, entre colchetes, o que havia em cada cartão (período e, nas Horas, os dias), o que você fez com ele (aplicou, cancelou, desfez), a opção escolhida numa pergunta e os avisos que o app deu sobre aquela resposta (`toTurns` em `renderer/src/lib/chat.ts`). Assim o modelo sabe o que já foi gravado e por que algo não foi, em vez de acreditar no que ele mesmo escreveu.
+- **O que as ferramentas leram nas respostas anteriores** da mesma conversa (`assistant-memory.ts`): fica na memória do app por 30 minutos, até uns 120 mil caracteres, e some ao fechar o app. Depois disso sobra só o texto. Aplicar ou desfazer um cartão descarta as leituras de arquivos e de horas, inclusive o levantamento, que diz quais dias faltam.
+- **O assunto em andamento** (`threadInstruction` em `shared/assistant-intent.ts`): quando a sua mensagem é uma confirmação, a resposta a uma pergunta ou um complemento, o pedido original e as respostas seguintes vão juntos nas instruções, nas suas palavras, para o modelo ler "sim" ou "me mande o planejamento" dentro do pedido. Só entram mensagens suas; texto do assistente (que pode ter vindo de um arquivo) fica de fora, e isso não libera nenhuma alteração.
+- **A situação das Horas** (`assistant-context.ts`): para cada projeto, até que dia está lançado, quais dias úteis do mês ainda faltam e as fontes ligadas.
+
+Quando o modelo para sem fazer, o app dá **uma segunda volta** sozinho, obrigando uma ferramenta: se ele só anunciou ("vou buscar, aguarde"), se respondeu que não conseguiu sem ter chamado nada ("problema técnico") ou se chamou uma ferramenta com dados inválidos e desistiu. O texto da primeira tentativa sai da tela. Se repetir, a resposta fica com um aviso dizendo o que houve. Campos opcionais que o modelo manda como `null` são retirados antes da conferência, em vez de virar erro.
 
 ## Política de dados no OpenRouter
 
@@ -109,12 +120,13 @@ A pergunta, o histórico da conversa e o conteúdo dos arquivos que o modelo ped
 - Em **Horas → Ajustes do projeto → Fontes do assistente**, marque quais dessas pastas são do projeto (`HoursProject.sources`).
 - A ferramenta `horas_levantar_atividade` junta, por dia, os seus commits (filtrados pelo `user.email` do git de cada repositório) e os pedidos feitos ao Claude Code em sessões que rodaram dentro dessas pastas. O dia de cada pedido usa o fuso do computador. Uma chamada cobre o período inteiro, o que evita dezenas de chamadas soltas, que estouram o modelo barato.
 - **Você no git** (Ajustes do assistente): e-mails ou nomes que identificam os seus commits (um trecho basta, ex.: `joao5142`). Sem nada ali, vale o `user.name` e o `user.email` do git de cada repositório, que muitas vezes não batem com os commits (ex.: commits com o e-mail `…@users.noreply.github.com`). O botão "Ver autores dos repositórios" lista quem commitou nos últimos 90 dias para escolher com um clique. O git é chamado uma vez por repositório, com todos os autores, e o filtro é feito no app (`isMine` em `git-repos.ts`). Quando não acha commits seus, o levantamento avisa quais autores apareceram.
-- Para gravar a proposta, o modelo usa `horas_adicionar_dias` (vários dias numa chamada). Se a resposta disser que gravou sem nenhuma alteração ter sido feita, o chat mostra um aviso com o botão "Gravar de verdade".
+- O levantamento devolve em `dias` só os dias com atividade que **ainda não têm lançamento** no projeto. Os que já têm voltam só como datas (`dias_ja_lancados`) e os dias úteis sem lançamento e sem atividade em `dias_uteis_sem_lancamento_nem_atividade`. Para rever dias já lançados, o modelo chama com `incluir_lancados`.
+- Para gravar a proposta, o modelo usa `horas_adicionar_dias` (vários dias numa chamada). Dia que já tem lançamento e "dia sem atividade" ficam fora do cartão, e o modelo recebe a lista do que ficou de fora. Um segundo lançamento no mesmo dia continua possível com `horas_adicionar`.
 
 ## Chat
 
 - Cada passo aparece ao começar (com indicador "rodando") e é atualizado quando termina; enquanto responde, os passos ficam abertos e há um contador de tempo com "Parar".
-- Na última resposta: copiar, tentar de novo, editar a pergunta e, quando o assistente pergunta se pode seguir, os botões "Sim, pode seguir", "Ajustar antes" e "Não".
+- Na última resposta: copiar, tentar de novo e editar a pergunta.
 - Em erro: "Tentar de novo" e "Editar pergunta".
 - Rolagem: abre na última mensagem, acompanha a resposta enquanto ela chega e para de acompanhar se você subir para ler (aparece "Acompanhar a resposta" / "Ir para o fim"). Mandar uma mensagem, trocar de conversa ou voltar ao Assistente leva ao fim.
 - Datas: as instruções trazem a data de hoje por extenso e mandam resolver "este mês", "mês passado", "ontem" sem perguntar, dizendo o período usado.

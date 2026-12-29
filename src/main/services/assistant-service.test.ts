@@ -4,13 +4,14 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { AssistantActivity, AssistantEvent } from '../../shared/assistant'
+import type { AssistantActivity, AssistantEvent, ChatTurn } from '../../shared/assistant'
 import { AssistantSandbox } from './assistant-sandbox'
 import {
   announcesWork,
   buildInstructions,
   createAssistantModel,
   describeDay,
+  givesUp,
   runAssistant,
 } from './assistant-service'
 import { createAssistantTools } from './assistant-tools'
@@ -41,7 +42,8 @@ describe('assistente (SDK da Vercel + OpenRouter) contra um modelo de mentira', 
   let base: string
   let root: string
   let server: Server
-  let script: Array<Call[] | string>
+  /** Cada passo: chamadas de ferramenta, o texto final ou um erro HTTP (número) do provedor. */
+  let script: Array<Call[] | string | number>
   let requests: Array<{
     messages: Array<{ role: string; content: unknown }>
     tools?: unknown[]
@@ -63,6 +65,13 @@ describe('assistente (SDK da Vercel + OpenRouter) contra um modelo de mentira', 
       req.on('end', () => {
         requests.push(JSON.parse(body))
         const step = script.shift() ?? 'fim'
+        if (typeof step === 'number') {
+          res.writeHead(step, { 'content-type': 'application/json' })
+          res.end(
+            JSON.stringify({ error: { message: 'No endpoints found that support tool_choice', code: step } }),
+          )
+          return
+        }
         res.writeHead(200, { 'content-type': 'text/event-stream' })
         if (typeof step === 'string') {
           res.end(
@@ -89,7 +98,9 @@ describe('assistente (SDK da Vercel + OpenRouter) contra um modelo de mentira', 
     await rm(base, { recursive: true, force: true })
   })
 
-  const ask = async (question: string, zdr = false, gate = false) => {
+  /** Uma pergunta só, ou a conversa inteira (a última mensagem é a do usuário). */
+  const ask = async (question: string | ChatTurn[], zdr = false, gate = false) => {
+    const turns: ChatTurn[] = typeof question === 'string' ? [{ role: 'user', text: question }] : question
     const events: AssistantEvent[] = []
     const registry = new ProposalRegistry()
     const proposals: string[] = []
@@ -105,7 +116,7 @@ describe('assistente (SDK da Vercel + OpenRouter) contra um modelo de mentira', 
     const baseURL = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`
     await runAssistant({
       model: createAssistantModel({ apiKey: 'chave-de-teste', model: 'teste/modelo', baseURL, zdr }),
-      turns: [{ role: 'user', text: question }],
+      turns,
       tools: (() => {
         const all = createAssistantTools({
           sandbox,
@@ -120,13 +131,15 @@ describe('assistente (SDK da Vercel + OpenRouter) contra um modelo de mentira', 
           },
           onQuestion: (question) => events.push({ type: 'question', question }),
         })
-        return gate ? gateTools(all, allowedIntents([{ role: 'user', text: question }])) : all
+        return gate ? gateTools(all, allowedIntents(turns)) : all
       })(),
       instructions: buildInstructions('2026-12-14'),
       signal: new AbortController().signal,
       emit: (e) => events.push(e),
     })
+    // O que fica na tela: uma segunda volta ("retry") apaga o texto da primeira.
     const text = events
+      .slice(events.findLastIndex((e) => e.type === 'retry') + 1)
       .flatMap((e) => (e.type === 'text' ? e.delta : []))
       .join('')
       .trim()
@@ -370,6 +383,146 @@ describe('assistente (SDK da Vercel + OpenRouter) contra um modelo de mentira', 
     expect(seen).toEqual([])
   })
 
+  it('respondeu "Sim" e o modelo diz que segue com problema técnico: o app obriga a ferramenta e o cartão aparece', async () => {
+    await new HoursService(() => root).saveProject({ name: 'Acme', billing: 'fixed' })
+    script = [
+      'Ainda estou com um problema técnico e não consigo registrar as horas para você neste momento. Peço desculpas por isso.',
+      [
+        [
+          'horas_adicionar_dias',
+          { projeto: 'Acme', lancamentos: [{ data: '2026-12-10', titulo: 'Tela de perfil' }] },
+        ],
+      ],
+      'Está no cartão para você aprovar.',
+    ]
+    const { events, proposals, text } = await ask(
+      [
+        { role: 'user', text: 'registre as horas do Acme do dia 10' },
+        {
+          role: 'assistant',
+          text: 'Registrarei 10/12: Tela de perfil. Confirma o registro de todas essas horas?',
+        },
+        { role: 'user', text: 'Sim' },
+      ],
+      false,
+      true,
+    )
+    expect(requests).toHaveLength(3)
+    expect((requests[1] as { tool_choice?: unknown }).tool_choice).toBe('required')
+    expect(JSON.stringify(requests[1].messages)).toContain('estão disponíveis e funcionando')
+    // A desistência não volta como mensagem do assistente: só o aviso do app.
+    expect(JSON.stringify(requests[1].messages)).not.toContain('Peço desculpas')
+    expect(proposals).toHaveLength(1)
+    expect(events.some((e) => e.type === 'retry')).toBe(true)
+    expect(text).toBe('Está no cartão para você aprovar.')
+    expect(events.filter((e) => e.type === 'warning')).toEqual([])
+  })
+
+  it('modelo desiste duas vezes sem chamar nada: o aviso diz que a ferramenta não falhou', async () => {
+    script = [
+      'Ocorreu um erro ao tentar registrar as horas. Tente novamente mais tarde.',
+      'Ainda não consigo registrar as horas.',
+    ]
+    const { events, text } = await ask('lance no Acme o dia 10: tela de perfil')
+    expect(requests).toHaveLength(2)
+    expect(text).toBe('Ainda não consigo registrar as horas.')
+    const warnings = events.flatMap((e) => (e.type === 'warning' ? e.message : []))
+    expect(warnings.join(' ')).toMatch(/nenhuma ferramenta falhou/)
+    expect(events.at(-1)).toMatchObject({ type: 'done' })
+  })
+
+  it('campos opcionais que chegam como null: o app conserta a chamada em vez de devolver erro ao modelo', async () => {
+    await new HoursService(() => root).saveProject({ name: 'Acme', billing: 'fixed' })
+    script = [
+      [
+        [
+          'horas_adicionar_dias',
+          {
+            projeto: 'Acme',
+            lancamentos: [
+              { data: '2026-12-10', titulo: 'Tela de perfil', descricao: null, horas: null, tipo: null },
+            ],
+          },
+        ],
+      ],
+      'Está no cartão.',
+    ]
+    const { proposals, activities } = await ask('lance no Acme o dia 10: tela de perfil')
+    expect(activities[0]).toMatchObject({ kind: 'propose', ok: true })
+    expect(proposals).toHaveLength(1)
+  })
+
+  it('chamada com dados inválidos que o modelo não corrige: segunda volta com o motivo e, se continuar, aviso ao usuário', async () => {
+    await new HoursService(() => root).saveProject({ name: 'Acme', billing: 'fixed' })
+    const bad: Call = ['horas_adicionar_dias', { projeto: 'Acme', dias: [{ data: '2026-12-10' }] }]
+    script = [
+      [bad],
+      'Ocorreu um erro ao tentar registrar as horas.',
+      [bad],
+      'Não consegui registrar as horas.',
+    ]
+    const { events, proposals } = await ask('lance no Acme o dia 10: tela de perfil')
+    expect(proposals).toEqual([])
+    expect(requests).toHaveLength(4)
+    expect((requests[2] as { tool_choice?: unknown }).tool_choice).toBe('required')
+    expect(JSON.stringify(requests[2].messages)).toMatch(/dados inválidos.*lancamentos/s)
+    const warnings = events.flatMap((e) => (e.type === 'warning' ? e.message : []))
+    expect(warnings.join(' ')).toMatch(/errou a chamada de horas_adicionar_dias \(campo lancamentos\)/)
+  })
+
+  it('leu, não propôs e disse que deu problema técnico: a segunda volta continua de onde parou, sem ler de novo', async () => {
+    script = [
+      [['ler_arquivo', { caminho: 'Notas/guia.md' }]],
+      'Estou com um problema técnico e não consigo criar a nota agora.',
+      [['criar_arquivo', { caminho: 'Notas/resumo.md', conteudo: 'Glosa no demonstrativo.' }]],
+      'Está no cartão para você aprovar.',
+    ]
+    const { activities, proposals, text } = await ask('crie um resumo da guia em Notas/resumo.md')
+    expect(requests).toHaveLength(4)
+    expect((requests[2] as { tool_choice?: unknown }).tool_choice).toBe('required')
+    // O que a primeira volta leu vai junto, como chamada e resultado de ferramenta.
+    const carried = requests[2].messages.filter((m) => m.role === 'tool')
+    expect(JSON.stringify(carried)).toContain('glosa no demonstrativo')
+    expect(activities.filter((a) => a.kind === 'read')).toHaveLength(1)
+    expect(proposals).toHaveLength(1)
+    expect(text).toBe('Está no cartão para você aprovar.')
+  })
+
+  it('ferramenta explicou o erro: a resposta do modelo fica, sem segunda volta', async () => {
+    script = [
+      [['horas_adicionar', { projeto: 'Não existe', data: '2026-12-10', titulo: 'x' }]],
+      'Não consegui registrar: o projeto "Não existe" não foi encontrado.',
+    ]
+    const { events, text } = await ask('lance no projeto Não existe o dia 10: x')
+    expect(requests).toHaveLength(2)
+    expect(text).toContain('não foi encontrado')
+    expect(events.filter((e) => e.type === 'warning' || e.type === 'retry')).toEqual([])
+  })
+
+  it('modelo chama uma ferramenta que não existe e desiste: a segunda volta diz para usar as listadas', async () => {
+    await new HoursService(() => root).saveProject({ name: 'Acme', billing: 'fixed' })
+    script = [
+      [['horas_registrar', { projeto: 'Acme' }]],
+      'A ferramenta de horas não está disponível no momento.',
+      [['horas_adicionar', { projeto: 'Acme', data: '2026-12-10', titulo: 'Tela de perfil' }]],
+      'Está no cartão.',
+    ]
+    const { proposals } = await ask('lance no Acme o dia 10: tela de perfil')
+    expect(JSON.stringify(requests[2].messages)).toMatch(/horas_registrar.*não existe/s)
+    expect(proposals).toHaveLength(1)
+  })
+
+  it('o provedor recusa a segunda volta: fica a primeira resposta com o aviso, sem erro de conexão', async () => {
+    script = ['Ocorreu um erro ao tentar registrar as horas.', 400]
+    const { events, text } = await ask('lance no Acme o dia 10: tela de perfil')
+    expect(text).toBe('Ocorreu um erro ao tentar registrar as horas.')
+    expect(events.flatMap((e) => (e.type === 'warning' ? e.message : [])).join(' ')).toMatch(
+      /nenhuma ferramenta falhou/,
+    )
+    expect(events.some((e) => e.type === 'error')).toBe(false)
+    expect(events.at(-1)).toMatchObject({ type: 'done' })
+  })
+
   it('resposta comum sem ferramenta não ganha segunda volta', async () => {
     script = ['Oi! Em que posso ajudar?', 'não devia chegar aqui']
     await ask('oi')
@@ -404,6 +557,24 @@ describe('assistente (SDK da Vercel + OpenRouter) contra um modelo de mentira', 
     expect(activities.some((a) => a.kind === 'propose')).toBe(false)
     expect(await readFile(path.join(root, 'Notas', 'guia.md'), 'utf8')).toContain('Fluxo da guia')
     expect(trashed).toEqual([])
+  })
+
+  it('o modelo chama uma alteração que a mensagem não liberou: nada acontece e o usuário recebe o motivo', async () => {
+    script = [
+      [
+        [
+          'horas_adicionar_dias',
+          { projeto: 'Acme', dias: [{ data: '2026-12-11', horas: 2, descricao: 'x' }] },
+        ],
+      ],
+      'Parece que a ferramenta não está disponível no momento.',
+    ]
+    const { events, proposals } = await ask('O que falta nas horas do Acme?', false, true)
+    const offered = (requests[0].tools as Array<{ function: { name: string } }>).map((t) => t.function.name)
+    expect(offered).not.toContain('horas_adicionar_dias')
+    expect(proposals).toEqual([])
+    const warnings = events.flatMap((e) => (e.type === 'warning' ? e.message : []))
+    expect(warnings.join(' ')).toMatch(/tentou criar.*não pediu.*"pode gravar"/s)
   })
 
   it('endereço do modelo: só https (http só para este computador)', () => {
@@ -451,7 +622,34 @@ describe('assistente (SDK da Vercel + OpenRouter) contra um modelo de mentira', 
   })
 })
 
+describe('o modelo desistiu sem tentar', () => {
+  it('reconhece as desculpas que apareceram nas conversas e não confunde com resposta comum', () => {
+    for (const text of [
+      'Ainda estou com um problema técnico e não consigo registrar as horas para você neste momento. Peço desculpas por isso.',
+      'Ocorreu um erro ao tentar registrar as horas. Parece que a ferramenta `horas_adicionar_dias` não está disponível no momento.',
+      'Não foi possível lançar as horas agora. Tente novamente mais tarde.',
+      'A ferramenta de horas está indisponível.',
+    ])
+      expect(givesUp(text), text).toBe(true)
+    for (const text of [
+      'A guia pj trata da glosa no demonstrativo.',
+      'Não encontrei commits seus no período. Confira "Você no git" nos Ajustes.',
+      'Está no cartão para você aprovar.',
+      'Não há lançamentos em dezembro para o projeto Site.',
+      '',
+    ])
+      expect(givesUp(text), text).toBe(false)
+  })
+})
+
 describe('instruções', () => {
+  it('manda focar no que falta nas Horas e seguir o assunto em respostas curtas', () => {
+    const text = buildInstructions('2026-12-29', { repos: ['Repositories'] })
+    expect(text).toMatch(/foco é o que FALTA/)
+    expect(text).toMatch(/Mensagem curta ou vaga.*continua o assunto/)
+    expect(text).toMatch(/horas_levantar_atividade.*só os dias que ainda não têm lançamento/)
+  })
+
   it('dá a data por extenso e manda resolver datas relativas sem perguntar', () => {
     expect(describeDay('2026-12-14')).toBe('segunda-feira, 14 de dezembro de 2026')
     const text = buildInstructions('2026-12-14')

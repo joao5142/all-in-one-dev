@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { brazilHolidays, easter, monthGaps, previousWorkday, proposalProgress } from './insights'
+import {
+  brazilHolidays,
+  coveredDates,
+  easter,
+  monthGaps,
+  openBusinessDays,
+  previousWorkday,
+  proposalProgress,
+} from './insights'
 import { newProposal } from './proposals'
 
 describe('feriados', () => {
@@ -36,6 +44,33 @@ describe('dias sem lançamento', () => {
     expect(g.missing.find((m) => m.date === '2026-02-16')?.note).toMatch(/Carnaval/)
     expect(g.businessDays).toBe(20)
     expect(monthGaps('2027-01', [], '2026-12-15').missing).toEqual([])
+  })
+})
+
+describe('o que falta lançar num período', () => {
+  it('um período de férias cobre cada dia corrido dele', () => {
+    const covered = coveredDates([
+      { date: '2026-12-01', endDate: null },
+      { date: '2026-12-04', endDate: '2026-12-07' },
+    ])
+    expect([...covered]).toEqual(['2026-12-01', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07'])
+  })
+
+  it('dias úteis abertos: até hoje, sem fim de semana, sem feriado nacional e fora do que já foi visto', () => {
+    // Natal (25, sexta) é feriado; 26 e 27 são fim de semana; hoje é 29.
+    expect(openBusinessDays('2026-12-21', '2026-12-31', '2026-12-29', new Set(['2026-12-22']))).toEqual([
+      '2026-12-21',
+      '2026-12-23',
+      '2026-12-24',
+      '2026-12-28',
+      '2026-12-29',
+    ])
+    expect(openBusinessDays('2026-12-30', '2026-12-31', '2026-12-29', new Set())).toEqual([])
+    // Virada de ano: 1º de janeiro também é feriado.
+    expect(openBusinessDays('2026-12-31', '2027-01-04', '2027-01-10', new Set())).toEqual([
+      '2026-12-31',
+      '2027-01-04',
+    ])
   })
 })
 

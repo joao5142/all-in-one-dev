@@ -1,4 +1,9 @@
-import { allowedIntents, gateTools, intentInstruction } from '../../shared/assistant-intent'
+import {
+  allowedIntents,
+  gateTools,
+  intentInstruction,
+  threadInstruction,
+} from '../../shared/assistant-intent'
 import { existsSync, promises as fs } from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
@@ -240,6 +245,7 @@ export function registerAssistantIpc({ getWindow, ctx }: Deps): void {
     const situation = await hoursContext(
       ctx.hours,
       readRoots.map((r) => r.name),
+      day,
     ).catch(() => '')
     const languageModel = createAssistantModel({ apiKey: env.key, model, baseURL: env.baseURL })
 
@@ -288,6 +294,7 @@ export function registerAssistantIpc({ getWindow, ctx }: Deps): void {
           projects: (await ctx.projects.config()).groups.length > 0,
         }),
         intentInstruction(allowed),
+        threadInstruction(clean),
         situation,
       ]
         .filter(Boolean)

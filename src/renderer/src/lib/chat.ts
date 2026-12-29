@@ -54,6 +54,9 @@ export function applyEvent(m: ChatMessage, event: AssistantEvent): ChatMessage {
       return { ...m, question: event.question }
     case 'warning':
       return { ...m, warnings: [...(m.warnings ?? []), event.message] }
+    case 'retry':
+      // Segunda volta: fica o que foi lido e proposto; o texto da primeira tentativa sai.
+      return { ...m, text: '' }
     case 'activity':
       // Uma ação chega duas vezes: ao começar (running) e ao terminar, com o mesmo id.
       return {
@@ -90,18 +93,31 @@ const STATUS_NOTE: Record<ProposalStatus, string> = {
   error: 'deu erro ao aplicar',
 }
 
+/** O que havia no cartão, em poucas palavras: o período e, nas Horas, cada dia proposto. */
+const cardContent = (p: ProposalCardState): string => {
+  const days = p.preview.type === 'hours' ? p.preview.rows.map((r) => r.data) : []
+  const detail = [p.subtitle, days.length > 1 && days.length <= 40 ? `dias: ${days.join(', ')}` : '']
+    .filter(Boolean)
+    .join(' · ')
+  return detail ? ` (${detail})` : ''
+}
+
 /**
  * Só papel e texto, para mandar ao processo principal. Na resposta do
- * assistente entra, entre colchetes, o que aconteceu com cada cartão e a
- * escolha feita numa pergunta, para o modelo saber o que já foi feito.
+ * assistente entra, entre colchetes, o que havia em cada cartão e o que
+ * aconteceu com ele, a escolha feita numa pergunta e os avisos que o app deu
+ * sobre aquela resposta, para o modelo saber o que já foi feito (e por que
+ * algo não foi) em vez de acreditar no que ele mesmo escreveu.
  */
 export const toTurns = (messages: ChatMessage[]): ChatTurn[] =>
-  messages.map(({ role, text, proposals, question }) => {
+  messages.map(({ role, text, proposals, question, warnings }) => {
     if (role !== 'assistant') return { role, text }
     const notes = (proposals ?? []).map(
-      (p) => `[Cartão "${p.title}": ${STATUS_NOTE[p.status]}${p.result ? ` (${p.result})` : ''}]`,
+      (p) =>
+        `[Cartão "${p.title}"${cardContent(p)}: ${STATUS_NOTE[p.status]}${p.result ? ` (${p.result})` : ''}]`,
     )
     if (question) notes.push(`[Perguntou "${question.text}" com as opções: ${question.options.join(', ')}]`)
+    for (const warning of warnings ?? []) notes.push(`[Aviso do app sobre esta resposta: ${warning}]`)
     return { role, text: notes.length ? `${text}\n\n${notes.join('\n')}`.trim() : text }
   })
 

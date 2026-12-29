@@ -73,6 +73,54 @@ describe('ferramentas de trabalho do assistente', () => {
     expect(r.dias_com_lancamento).toBe(4)
   })
 
+  it('lançar vários dias: os que já têm lançamento e os "sem atividade" ficam fora do cartão', async () => {
+    const p = await hours.saveProject({ name: 'Acme', billing: 'fixed' })
+    await hours.addEntry(p.id, { date: '2026-12-10', title: 'Login' }, 'user')
+    const cards: Array<{ subtitle?: string; preview: unknown }> = []
+    const own = createAssistantTools({
+      sandbox: new AssistantSandbox({
+        getRoot: () => library,
+        getDeny: () => [],
+        trash: async () => undefined,
+      }),
+      hours,
+      today: '2026-12-15',
+      onActivity: () => undefined,
+      onProposal: (view, apply) => {
+        cards.push(view)
+        return registry.add('chat', apply!)
+      },
+    })
+    const r = await call(own, 'horas_adicionar_dias', {
+      projeto: 'Acme',
+      lancamentos: [
+        { data: '2026-12-10', titulo: 'Login de novo' },
+        { data: '2026-12-11', titulo: 'Tela de perfil' },
+        { data: '2026-12-12', titulo: 'Dia sem atividades registradas' },
+        { data: '2026-12-14', titulo: 'Reuniões de alinhamento' },
+      ],
+    })
+    expect(cards).toHaveLength(1)
+    expect((cards[0].preview as { rows: Array<{ data: string }> }).rows.map((x) => x.data)).toEqual([
+      'sex 11/12',
+      'seg 14/12',
+    ])
+    expect(cards[0].subtitle).toBe('sex 11/12 a seg 14/12 · 2 dias')
+    expect(r.fora_do_cartao).toEqual(['2026-12-10: já tem lançamento', '2026-12-12: sem atividade'])
+
+    // Nada novo: em vez de um cartão repetido, o modelo recebe o motivo e o caminho.
+    const none = await call(own, 'horas_adicionar_dias', {
+      projeto: 'Acme',
+      lancamentos: [{ data: '2026-12-10', titulo: 'Login outra vez' }],
+    })
+    expect(cards).toHaveLength(1)
+    expect(String(none.erro)).toMatch(/já tem lançamento.*horas_editar/s)
+
+    // Um dia só, pedido pelo usuário, continua podendo ter mais de um lançamento.
+    await call(own, 'horas_adicionar', { projeto: 'Acme', data: '2026-12-10', titulo: 'Plantão à noite' })
+    expect(cards).toHaveLength(2)
+  })
+
   it('proposta aprovada contra as horas, resumo com alertas e rascunho novo', async () => {
     const project = await hours.saveProject({
       name: 'Portal do cooperado',

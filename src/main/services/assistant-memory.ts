@@ -57,23 +57,24 @@ export class ToolMemory {
     return kept
   }
 
-  /** Um cartão foi aplicado ou desfeito: arquivos e horas mudaram. Commits e sessões continuam valendo. */
+  /**
+   * Um cartão foi aplicado ou desfeito: arquivos e horas mudaram. Commits e sessões continuam
+   * valendo; o levantamento das Horas não, porque ele diz quais dias ainda faltam lançar.
+   */
   invalidate(): void {
     for (const [id, list] of this.chats)
       this.chats.set(
         id,
-        list.filter((r) => ACTIVITY_TOOLS.has(r.name)),
+        list.filter((r) => ACTIVITY_TOOLS.has(r.name) && r.name !== 'horas_levantar_atividade'),
       )
   }
 }
 
-/** Repõe as leituras antes da última resposta do assistente, como as chamadas de ferramenta que foram. */
-export function withRecall(messages: ModelMessage[], records: ToolRecord[]): ModelMessage[] {
-  const at = messages.findLastIndex((m) => m.role === 'assistant')
-  if (at < 0 || records.length === 0) return messages
-  const id = (i: number): string => `lembrado_${i}`
+/** Leituras já feitas, no formato em que o modelo as viu: as chamadas e, em seguida, os resultados. */
+export function readsAsMessages(records: ToolRecord[], prefix = 'lembrado'): ModelMessage[] {
+  if (records.length === 0) return []
+  const id = (i: number): string => `${prefix}_${i}`
   return [
-    ...messages.slice(0, at),
     {
       role: 'assistant',
       content: records.map((r, i) => ({
@@ -92,6 +93,12 @@ export function withRecall(messages: ModelMessage[], records: ToolRecord[]): Mod
         output: { type: 'text' as const, value: r.output },
       })),
     },
-    ...messages.slice(at),
   ]
+}
+
+/** Repõe as leituras antes da última resposta do assistente, como as chamadas de ferramenta que foram. */
+export function withRecall(messages: ModelMessage[], records: ToolRecord[]): ModelMessage[] {
+  const at = messages.findLastIndex((m) => m.role === 'assistant')
+  if (at < 0 || records.length === 0) return messages
+  return [...messages.slice(0, at), ...readsAsMessages(records), ...messages.slice(at)]
 }
