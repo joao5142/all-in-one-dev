@@ -24,9 +24,14 @@ describe('memória das leituras da conversa', () => {
   it('vence em 30 minutos; cartão aplicado derruba arquivos e horas, não os commits', () => {
     let now = 0
     const m = new ToolMemory(() => now)
-    m.remember('a', [read('horas_levantar_atividade', {}, '{"dias":[]}'), read('horas_resumo', {}, '[]')])
+    m.remember('a', [
+      read('repo_commits', {}, '{"commits":[]}'),
+      // O levantamento diz quais dias faltam lançar: depois de gravar, já não vale.
+      read('horas_levantar_atividade', {}, '{"dias":[]}'),
+      read('horas_resumo', {}, '[]'),
+    ])
     m.invalidate()
-    expect(m.recall('a').map((r) => r.name)).toEqual(['horas_levantar_atividade'])
+    expect(m.recall('a').map((r) => r.name)).toEqual(['repo_commits'])
     now = 31 * 60_000
     expect(m.recall('a')).toEqual([])
   })
@@ -59,7 +64,7 @@ describe('situação das horas nas instruções', () => {
     const root = await mkdtemp(path.join(tmpdir(), 'ds-ctx-'))
     try {
       const hours = new HoursService(() => root)
-      expect(await hoursContext(hours, [])).toBe('')
+      expect(await hoursContext(hours, [], '2026-12-15')).toBe('')
       const p = await hours.saveProject({
         name: 'Coopanest',
         billing: 'fixed',
@@ -67,11 +72,21 @@ describe('situação das horas nas instruções', () => {
       })
       await hours.addEntry(p.id, { date: '2026-12-14', title: 'x' }, 'user')
       await hours.saveProject({ name: 'Site', billing: 'fixed' })
-      const text = await hoursContext(hours, ['Repositories'])
+      const text = await hoursContext(hours, ['Repositories'], '2026-12-15')
+      // Além do último dia, os dias úteis do mês (até hoje) que ainda não têm lançamento no projeto.
       expect(text).toContain(
-        '"Coopanest" · lançado até 2026-12-14 · fontes: Repositories · fonte não autorizada nos Ajustes: velho',
+        '"Coopanest" · lançado até 2026-12-14 · faltam em 2026-12: 01, 02, 03, 04, 07, 08, 09, 10, 11, 15 · fontes: Repositories · fonte não autorizada nos Ajustes: velho',
       )
       expect(text).toContain('"Site" · sem lançamentos · SEM repositório ligado')
+      for (const day of ['01', '02', '03', '04', '07', '08', '09', '10', '11'])
+        await hours.addEntry(p.id, { date: `2026-12-${day}`, title: 'x' }, 'user')
+      expect(await hoursContext(hours, ['Repositories'], '2026-12-15')).toContain(
+        'lançado até 2026-12-14 · faltam em 2026-12: 15 ·',
+      )
+      await hours.addEntry(p.id, { date: '2026-12-15', title: 'x' }, 'user')
+      expect(await hoursContext(hours, ['Repositories'], '2026-12-15')).toContain(
+        'lançado até 2026-12-15 · 2026-12 em dia ·',
+      )
     } finally {
       await rm(root, { recursive: true, force: true })
     }

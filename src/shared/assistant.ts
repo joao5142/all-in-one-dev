@@ -128,6 +128,8 @@ export type AssistantEvent =
   | { type: 'question'; question: AssistantQuestion }
   /** A resposta pode não se apoiar no que as ferramentas leram. */
   | { type: 'warning'; message: string }
+  /** O app vai pedir a resposta de novo ao modelo: o texto que já chegou desta resposta sai da tela. */
+  | { type: 'retry' }
   | { type: 'done'; usage: AssistantUsage }
   | { type: 'error'; message: string }
 

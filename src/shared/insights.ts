@@ -2,7 +2,7 @@
  * Contas usadas pelas ferramentas do assistente que cruzam Horas, Propostas e
  * repositórios. Arquivo puro, com testes.
  */
-import { businessDates, daysInMonth, type HoursEntry } from './hours'
+import { businessDates, calendarDates, daysInMonth, weekdayOf, type HoursEntry } from './hours'
 import { proposalTotals, type Proposal } from './proposals'
 
 const pad = (n: number): string => String(n).padStart(2, '0')
@@ -96,6 +96,35 @@ export function monthGaps(
     else out.missing.push({ date, note: holiday ? `${holiday.name} (ponto facultativo)` : null })
   }
   return out
+}
+
+/** Cada dia corrido que já tem lançamento (trabalho, férias ou folga); um período cobre todos os dias dele. */
+export function coveredDates(entries: Array<Pick<HoursEntry, 'date' | 'endDate'>>): Set<string> {
+  const out = new Set<string>()
+  for (const e of entries) for (const d of calendarDates(e.date, e.endDate)) out.add(d)
+  return out
+}
+
+/**
+ * Dias úteis de um período, até `today`, que não são feriado nacional nem estão em `skip`
+ * (os que já têm lançamento ou atividade). É o que sobra sem explicação num levantamento.
+ */
+export function openBusinessDays(
+  since: string,
+  until: string,
+  today: string,
+  skip: ReadonlySet<string>,
+): string[] {
+  const end = until < today ? until : today
+  if (end < since) return []
+  const holidays = new Map<string, Holiday>()
+  for (let y = Number(since.slice(0, 4)); y <= Number(end.slice(0, 4)); y++)
+    for (const [date, h] of brazilHolidays(y)) holidays.set(date, h)
+  return calendarDates(since, end).filter((d) => {
+    const wd = weekdayOf(d)
+    const holiday = holidays.get(d)
+    return wd !== 0 && wd !== 6 && !(holiday && !holiday.optional) && !skip.has(d)
+  })
 }
 
 export interface ProposalProgress {

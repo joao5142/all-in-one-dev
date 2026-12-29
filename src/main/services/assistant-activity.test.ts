@@ -170,6 +170,70 @@ describe('levantamento de atividade para as Horas', () => {
     ])
   })
 
+  it('horas_levantar_atividade foca no que falta: dia já lançado sai da lista e vira só a data', async () => {
+    const repos = path.join(base, 'Repositories')
+    makeRepo(path.join(repos, 'api'), [
+      { date: '2026-12-01', email: 'eu@joao.dev', msg: 'feat: login' },
+      { date: '2026-12-02', email: 'eu@joao.dev', msg: 'feat: glosa' },
+      { date: '2026-12-08', email: 'eu@joao.dev', msg: 'fix: pdf' },
+    ])
+    const library = path.join(base, 'biblioteca')
+    await mkdir(library)
+    const hours = new HoursService(() => library)
+    const project = await hours.saveProject({ name: 'Acme', billing: 'fixed', sources: ['Repositories'] })
+    await hours.addEntry(project.id, { date: '2026-12-01', title: 'Login' }, 'user')
+    // Férias cobrem 03 e 04, que não têm atividade.
+    await hours.addEntry(project.id, { date: '2026-12-03', endDate: '2026-12-04', kind: 'vacation' }, 'user')
+    const readOnly = (root: string) =>
+      new AssistantSandbox({
+        getRoot: () => root,
+        getDeny: () => [],
+        trash: async () => undefined,
+        readOnly: true,
+      })
+    const seen: string[] = []
+    const tools = createAssistantTools({
+      sandbox: readOnly(library),
+      hours,
+      repos: [{ name: 'Repositories', path: repos, sandbox: readOnly(repos) }],
+      today: '2026-12-09',
+      gitIdentities: ['eu@joao.dev'],
+      onActivity: (a) => void (a.running || seen.push(a.detail)),
+    })
+    interface Result {
+      dias: Array<{ data: string; ja_lancado?: boolean }>
+      dias_ja_lancados?: string[]
+      dias_uteis_sem_lancamento_nem_atividade?: string[]
+      resultado?: string
+    }
+    const run = (input: Record<string, unknown>) =>
+      (tools.horas_levantar_atividade.execute as unknown as (i: unknown, o: unknown) => Promise<Result>)(
+        { projeto: 'Acme', desde: '2026-12-01', ate: '2026-12-09', ...input },
+        { toolCallId: 't', messages: [] },
+      )
+
+    const r = await run({})
+    expect(r.dias.map((d) => d.data)).toEqual(['2026-12-02', '2026-12-08'])
+    expect(r.dias_ja_lancados).toEqual(['2026-12-01'])
+    // Dias úteis até hoje sem lançamento e sem atividade (05 e 06 são fim de semana).
+    expect(r.dias_uteis_sem_lancamento_nem_atividade).toEqual(['2026-12-07', '2026-12-09'])
+    expect(seen[0]).toBe('2 dias com atividade sem lançamento · 1 já lançado · 3 commits · 0 sessões')
+
+    // Rever o mês inteiro continua possível, com a marca em cada dia.
+    const all = await run({ incluir_lancados: true })
+    expect(all.dias.map((d) => [d.data, d.ja_lancado])).toEqual([
+      ['2026-12-01', true],
+      ['2026-12-02', false],
+      ['2026-12-08', false],
+    ])
+
+    await hours.addEntry(project.id, { date: '2026-12-02', title: 'Glosa' }, 'user')
+    await hours.addEntry(project.id, { date: '2026-12-08', title: 'PDF' }, 'user')
+    const done = await run({})
+    expect(done.dias).toEqual([])
+    expect(done.resultado).toMatch(/já têm lançamento/)
+  })
+
   it('commit repetido conta uma vez e o corpo entra sem assinaturas', async () => {
     const repos = path.join(base, 'Repositories')
     makeRepo(path.join(repos, 'api'), [

@@ -232,6 +232,15 @@ export function businessDates(start: string, end: string | null): string[] {
   return out.length > 0 ? out : [start]
 }
 
+/** Todos os dias corridos do período, inclusive as pontas (um lançamento sem fim é o próprio dia). */
+export function calendarDates(start: string, end: string | null): string[] {
+  const out: string[] = []
+  const last = toUtc(end ?? start)
+  for (const d = toUtc(start); d <= last && out.length < 366; d.setUTCDate(d.getUTCDate() + 1))
+    out.push(fromUtc(d))
+  return out.length > 0 ? out : [start]
+}
+
 // ---------------------------------------------------------------- horas e dinheiro
 
 /** 90 -> "1:30" */

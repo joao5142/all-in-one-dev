@@ -4,7 +4,10 @@ import {
   BILLING_LABEL,
   applyEntryInput,
   formatDuration,
+  isValidDate,
   isValidMonth,
+  monthOf,
+  shiftMonth,
   summarizeMonth,
   tracksHours,
   type HoursEntry,
@@ -13,7 +16,7 @@ import {
 import { lineDiff, type HoursRow } from '../../../shared/assistant'
 import { entryView, toInput } from '../../../mcp/hours-mcp'
 import { collectActivity } from '../hours-activity'
-import { monthGaps } from '../../../shared/insights'
+import { coveredDates, monthGaps, openBusinessDays } from '../../../shared/insights'
 import { horasFields, periodo, type ToolContext } from './context'
 
 /** Horas: levantar atividade, resumo, dias sem lançamento e lançamentos, sempre pelo HoursService. */
@@ -22,9 +25,18 @@ export function hoursTools(ctx: ToolContext): ToolSet {
   return {
     horas_levantar_atividade: tool({
       description:
-        'Horas: levanta, dia a dia, o que o usuário fez num projeto num período: os commits dele nos repositórios ligados ao projeto (por repositório, com título, detalhe e arquivos alterados) e os pedidos que fez ao Claude Code nessas pastas. Use PRIMEIRO para montar os lançamentos do mês; uma chamada cobre o período todo.',
-      inputSchema: z.object({ projeto: horasFields.projeto, ...periodo }),
-      execute: ({ projeto, desde, ate }) =>
+        'Horas: levanta, dia a dia, o que o usuário fez num projeto num período: os commits dele nos repositórios ligados ao projeto (por repositório, com título, detalhe e arquivos alterados) e os pedidos que fez ao Claude Code nessas pastas. Devolve em "dias" só os dias que AINDA NÃO têm lançamento (o que falta lançar); os que já têm vêm só como datas em dias_ja_lancados. Use PRIMEIRO para montar os lançamentos; uma chamada cobre o período todo.',
+      inputSchema: z.object({
+        projeto: horasFields.projeto,
+        ...periodo,
+        incluir_lancados: z
+          .boolean()
+          .optional()
+          .describe(
+            'true só quando o usuário pedir para rever ou resumir dias que JÁ têm lançamento. Sem isso voltam só os dias que faltam lançar.',
+          ),
+      }),
+      execute: ({ projeto, desde, ate, incluir_lancados }) =>
         run(
           'read',
           `Horas · atividade de ${projeto} · ${desde} a ${ate}`,
@@ -38,23 +50,58 @@ export function hoursTools(ctx: ToolContext): ToolSet {
               since: desde,
               until: ate,
             })
+            const done = await enteredDates(project.id, desde, ate)
+            const all = r.dias.map(({ data, repositorios, claude }) => ({ data, repositorios, claude }))
+            const pending = all.filter((d) => !done.has(d.data))
+            const already = all.filter((d) => done.has(d.data)).map((d) => d.data)
+            const idle =
+              isValidDate(desde) && isValidDate(ate)
+                ? openBusinessDays(desde, ate, today, new Set([...done, ...all.map((d) => d.data)]))
+                : []
             return {
               projeto: project.name,
               periodo: `${desde} a ${ate}`,
               fontes: r.fontes,
               avisos: r.avisos,
-              dias: r.dias.map(({ data, repositorios, claude }) => ({ data, repositorios, claude })),
+              dias_a_lancar: pending.length,
+              dias: incluir_lancados ? all.map((d) => ({ ...d, ja_lancado: done.has(d.data) })) : pending,
+              ...(already.length > 0 ? { dias_ja_lancados: already } : {}),
+              ...(idle.length > 0 ? { dias_uteis_sem_lancamento_nem_atividade: idle } : {}),
               total: r.total,
+              ...(already.length > 0 && !incluir_lancados
+                ? {
+                    leitura:
+                      '"dias" traz só os dias com atividade que ainda NÃO têm lançamento neste projeto: é o que falta lançar. Os de dias_ja_lancados já estão lançados e ficaram de fora: não liste nem proponha de novo. Para rever a atividade deles, chame com incluir_lancados=true.',
+                  }
+                : {}),
+              ...(idle.length > 0
+                ? {
+                    sem_atividade:
+                      'Em dias_uteis_sem_lancamento_nem_atividade não há commits nem sessões: não invente nem proponha lançamento para eles. Avise o usuário em uma frase (pode ter sido trabalho sem commit, folga ou férias).',
+                  }
+                : {}),
               ...(r.dias.length === 0
                 ? {
                     resultado:
                       'Nada encontrado no período. Diga isso ao usuário e mostre os avisos; não invente atividades. Sugira ligar os repositórios do projeto em Horas → Ajustes do projeto → Fontes do assistente.',
                   }
-                : {}),
+                : pending.length === 0 && !incluir_lancados
+                  ? {
+                      resultado:
+                        'Todos os dias com atividade no período já têm lançamento: não há o que lançar. Diga isso ao usuário.',
+                    }
+                  : {}),
             }
           },
-          (r) =>
-            `${r.dias.length} ${r.dias.length === 1 ? 'dia' : 'dias'} com atividade · ${r.total.commits} commits · ${r.total.sessoes_claude_code} sessões`,
+          (r) => {
+            const lancados = r.dias_ja_lancados?.length ?? 0
+            return [
+              `${r.dias_a_lancar} ${r.dias_a_lancar === 1 ? 'dia' : 'dias'} com atividade sem lançamento`,
+              ...(lancados > 0 ? [`${lancados} já ${lancados === 1 ? 'lançado' : 'lançados'}`] : []),
+              `${r.total.commits} commits`,
+              `${r.total.sessoes_claude_code} sessões`,
+            ].join(' · ')
+          },
         ),
     }),
     horas_dias_sem_lancamento: tool({
@@ -153,7 +200,7 @@ export function hoursTools(ctx: ToolContext): ToolSet {
     }),
     horas_adicionar_dias: tool({
       description:
-        'Horas: propõe VÁRIOS lançamentos de um projeto num cartão só (um por dia). O usuário revisa e clica em "Gravar"; nada é gravado antes disso.',
+        'Horas: propõe VÁRIOS lançamentos de um projeto num cartão só (um por dia). O usuário revisa e clica em "Gravar"; nada é gravado antes disso. Mande só os dias que faltam: dia que já tem lançamento e dia sem atividade ficam fora do cartão (a resposta diz quais).',
       inputSchema: z.object({
         projeto: horasFields.projeto,
         lancamentos: z
@@ -173,8 +220,11 @@ export function hoursTools(ctx: ToolContext): ToolSet {
         run(
           'propose',
           `Horas · ${projeto} · ${lancamentos.length} ${lancamentos.length === 1 ? 'dia' : 'dias'}`,
-          () => proposeAdd(projeto, lancamentos),
-          () => 'cartão para aprovar',
+          () => proposeAdd(projeto, lancamentos, true),
+          (r) =>
+            r.fora_do_cartao
+              ? `cartão para aprovar · ${r.fora_do_cartao.length} fora (já lançado ou sem atividade)`
+              : 'cartão para aprovar',
         ),
     }),
     horas_editar: tool({
@@ -280,9 +330,47 @@ export function hoursTools(ctx: ToolContext): ToolSet {
     throw new Error('Lançamento não encontrado. Use o id que horas_resumo devolve.')
   }
 
-  /** Confere cada dia (o mesmo leitor da tela) e monta o cartão; grava tudo só no clique. */
-  async function proposeAdd(projeto: string, items: Array<Parameters<typeof toInput>[0]>) {
+  /** Dias corridos do período que já têm lançamento neste projeto (um período de férias cobre cada dia). */
+  async function enteredDates(projectId: string, since: string, until: string): Promise<Set<string>> {
+    if (!isValidDate(since) || !isValidDate(until) || since > until) return new Set()
+    const entries: HoursEntry[] = []
+    for (
+      let month = monthOf(since), n = 0;
+      month <= monthOf(until) && n < 36;
+      month = shiftMonth(month, 1), n++
+    )
+      entries.push(...(await hours.getMonth(projectId, month)))
+    return coveredDates(entries)
+  }
+
+  /**
+   * Confere cada dia (o mesmo leitor da tela) e monta o cartão; grava tudo só no clique.
+   * Com `onlyNew` (vários dias de uma vez), o que já tem lançamento no projeto e o "dia sem
+   * atividade" que o modelo às vezes inclui saem do cartão, e o modelo fica sabendo quais.
+   */
+  async function proposeAdd(projeto: string, all: Array<Parameters<typeof toInput>[0]>, onlyNew = false) {
     const project = await hours.findProject(projeto)
+    const skipped: string[] = []
+    let items = all
+    if (onlyNew) {
+      const dates = all
+        .map((i) => i.data)
+        .filter((d): d is string => isValidDate(d))
+        .sort()
+      const done = dates.length > 0 ? await enteredDates(project.id, dates[0], dates.at(-1)!) : new Set()
+      items = all.filter((item) => {
+        const date = String(item.data)
+        if ((item.tipo ?? 'trabalho') === 'trabalho' && NO_ACTIVITY.test(plainTitle(item.titulo)))
+          skipped.push(`${date}: sem atividade`)
+        else if (done.has(date)) skipped.push(`${date}: já tem lançamento`)
+        else return true
+        return false
+      })
+      if (items.length === 0)
+        throw new Error(
+          `Nada novo para lançar (${skipped.join('; ')}). Dia que já tem lançamento não entra de novo: para mudar um, use horas_editar com o id de horas_resumo; para um segundo lançamento no mesmo dia, horas_adicionar. Dia sem atividade fica de fora. Diga isso ao usuário.`,
+        )
+    }
     const inputs = items.map((item) => toInput(item, project))
     const entries = inputs.map((input, i) => {
       try {
@@ -301,7 +389,7 @@ export function hoursTools(ctx: ToolContext): ToolSet {
       .map((e) => e.endDate ?? e.date)
       .sort()
       .at(-1)!
-    return propose(
+    const reply = propose(
       {
         title: `Lançar nas Horas · ${project.name}`,
         subtitle: [
@@ -336,8 +424,27 @@ export function hoursTools(ctx: ToolContext): ToolSet {
         }
       },
     )
+    return {
+      ...reply,
+      ...(skipped.length > 0
+        ? {
+            fora_do_cartao: skipped,
+            avise: 'Diga ao usuário, em uma frase, quais dias ficaram fora do cartão e por quê.',
+          }
+        : {}),
+    }
   }
 }
+
+const plainTitle = (text: unknown): string =>
+  String(text ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
+/** "Dia sem atividades registradas", "Sem commits", "Nenhuma atividade": não é um lançamento de trabalho. */
+const NO_ACTIVITY =
+  /^(dia )?(sem|nenhum|nenhuma) (atividades?|registros?|lancamentos?|commits?|trabalhos?|movimentacao)\b|^nao houve (atividades?|trabalho|commits?)\b|^(nada|n\/a|-+)$/
 
 const WEEKDAY = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
 

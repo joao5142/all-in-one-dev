@@ -197,7 +197,9 @@ async function fake(app, page) {
     turns.some(
       (t) =>
         t.role === 'assistant' &&
-        t.text.includes('[Cartão "Adicionar snippet": aplicado e depois desfeito pelo usuário'),
+        t.text.includes(
+          '[Cartão "Adicionar snippet" (Código · Snippets): aplicado e depois desfeito pelo usuário',
+        ),
     ),
     JSON.stringify(turns.map((t) => t.text.slice(-90))),
   )
