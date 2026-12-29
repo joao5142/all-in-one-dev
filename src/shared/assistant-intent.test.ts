@@ -26,6 +26,34 @@ describe('o que o usuário liberou para alterar', () => {
     expect(set(allowedIntents(turns))).toEqual([])
   })
 
+  it('"Confirmar" (o texto de um botão) vale como confirmação, digitado ou escolhido nas opções', () => {
+    const asked = a(
+      'Registrarei estas horas: 23/12, 24/12 e 28/12.\n\nConfirma o registro de todas essas horas?',
+    )
+    for (const reply of [
+      'Confirmar',
+      'confirmar tudo',
+      'Confirme',
+      'Aprovado',
+      'pode confirmar',
+      'Isso mesmo',
+    ])
+      expect(set(allowedIntents([u('o que eu fiz desde o dia 23 no Coopanest?'), asked, u(reply)]))).toEqual([
+        'create',
+        'edit',
+      ])
+    const options = a('[Perguntou "Registrar esses 3 dias?" com as opções: Confirmar, Cancelar]')
+    expect(set(allowedIntents([u('o que falta nas horas?'), options, u('Confirmar')]))).toEqual([
+      'create',
+      'edit',
+    ])
+    expect(set(allowedIntents([u('o que falta nas horas?'), options, u('Cancelar')]))).toEqual([])
+    // Apagar e mover continuam exigindo o pedido escrito.
+    expect(
+      set(allowedIntents([u('quais notas estão duplicadas?'), a('São estas 3. Apago?'), u('Confirmar')])),
+    ).toEqual(['create', 'edit'])
+  })
+
   it('confirmação curta libera o pedido anterior, mais criar e editar; nunca apagar sozinha', () => {
     expect(
       set(allowedIntents([u('monte a tabela de horas do mês'), a('Proposta: …'), u('sim, pode gravar')])),

@@ -2,6 +2,7 @@ import { isLoopbackUrl } from '../../shared/net'
 import { createOpenRouter } from '@openrouter/ai-sdk-provider'
 import { hasToolCall, isStepCount, streamText, type LanguageModel, type ModelMessage, type ToolSet } from 'ai'
 import { collapseGuardrailMarks, type AssistantEvent, type ChatTurn } from '../../shared/assistant'
+import { INTENT_LABEL, TOOL_INTENT, type Intent } from '../../shared/assistant-intent'
 import { groundingWarnings } from './assistant-grounding'
 import { withRecall, type ToolRecord } from './assistant-memory'
 import { redactSecrets } from '../../shared/redact'
@@ -86,6 +87,7 @@ export function buildInstructions(
     'Fora da biblioteca você não altera nada, e só lê o que estiver listado abaixo como somente leitura. Sem internet. Se pedirem algo fora disso, diga que está fora do seu alcance; não tente contornar.',
     'Antes de responder sobre o conteúdo do usuário, procure e leia os arquivos com as ferramentas. Não invente o que não leu. Cite os caminhos dos arquivos que usou.',
     'Alterações (criar, editar, mover, apagar, lançar horas, snippets, tarefas, rascunho de proposta) NÃO acontecem na hora: cada ferramenta de alteração mostra um cartão com o que vai mudar e o app só executa quando o usuário clicar no botão. Proponha só o que o usuário pediu, tudo de uma vez (apagar vários arquivos: um cartão com todos). Depois de propor, diga em uma frase o que propôs.',
+    'O cartão É a confirmação. Nunca liste o que pretende gravar perguntando "confirma?" ou "posso registrar?": se a alteração está liberada, chame a ferramenta na mesma resposta. Se o usuário respondeu "sim", "confirmar" ou parecido ao que você descreveu, chame a ferramenta agora com aqueles dados.',
     'Se só falta uma escolha fechada (qual projeto, qual arquivo, qual período), chame perguntar com as opções e termine. Pergunta aberta vai no texto. Não faça perguntas que as ferramentas respondem.',
     'Para as Horas use as ferramentas horas_*; os arquivos de Horas/ são somente leitura para as outras ferramentas. Para fechar o mês, comece por horas_dias_sem_lancamento. Na tela Horas há também o botão "Atualizar horas", que levanta os dias desde o último lançamento e deixa o usuário revisar cada um; pode lembrá-lo dele.',
     'Pedidos como "atualize as horas do projeto X", "lance as horas desde o dia 14" ou "fecha o mês do X" são para você fazer, não para o usuário descrever: (1) ache o projeto e o último dia lançado em "Situação das Horas agora", no fim destas instruções (aceite nome parecido ou só uma parte; se faltar, horas_resumo); (2) horas_levantar_atividade do dia seguinte ao último lançado até hoje, ou do período que ele pediu; (3) proponha todos os dias com atividade numa chamada de horas_adicionar_dias (título curto + descrição em tópicos para o cliente, juntando os commits do mesmo assunto e usando título, detalhe e arquivos para dizer o que foi entregue; cubra todos os repositórios do dia); o cartão é a confirmação. Só pergunte o que as ferramentas não respondem, como o projeto quando houver mais de um parecido.',
@@ -175,6 +177,8 @@ export async function runAssistant({
   const toolOutputs = known.map((r) => r.output)
   const toolNames = known.map((r) => r.name)
   const reads: ToolRecord[] = []
+  // Alterações que o modelo tentou sem a mensagem do usuário ter liberado (a ferramenta nem foi entregue).
+  const blocked = new Set<Intent>()
   try {
     for (let round = 0; round < 2; round++) {
       // Segunda volta: o modelo anunciou o que ia fazer ("vou buscar…, aguarde") e parou sem fazer.
@@ -204,6 +208,8 @@ export async function runAssistant({
         } else if (part.type === 'tool-call') {
           toolCalls++
           toolNames.push(part.toolName)
+          const intent = TOOL_INTENT[part.toolName]
+          if (intent && !(part.toolName in tools)) blocked.add(intent)
         } else if (part.type === 'tool-result') {
           const output = JSON.stringify(part.output ?? '')
           toolOutputs.push(output)
@@ -227,6 +233,7 @@ export async function runAssistant({
       history: turns.map((t) => t.text),
     }))
       emit({ type: 'warning', message })
+    for (const intent of blocked) emit({ type: 'warning', message: blockedWarning(intent) })
     emit({ type: 'done', usage })
   } catch (error) {
     if (signal.aborted) emit({ type: 'done', usage })
@@ -234,6 +241,24 @@ export async function runAssistant({
   } finally {
     onRead?.(reads)
   }
+}
+
+/** O que responder para liberar cada tipo de alteração (frases que `allowedIntents` reconhece). */
+const UNLOCK: Record<Intent, string> = {
+  create: 'pode gravar',
+  edit: 'pode editar',
+  move: 'pode mover',
+  delete: 'pode apagar',
+}
+
+/**
+ * O modelo às vezes tenta alterar numa resposta em que a mensagem do usuário não pediu isso
+ * (ex.: ele respondeu algo que o app não entendeu como confirmação). A ferramenta não existe
+ * nessa resposta, então nada acontece; sem este aviso o usuário só veria "a ferramenta não
+ * está disponível".
+ */
+function blockedWarning(intent: Intent): string {
+  return `O assistente tentou ${INTENT_LABEL[intent]}, mas a sua última mensagem não pediu isso, então nada foi feito. Se era o que você queria, responda "${UNLOCK[intent]}".`
 }
 
 const CONTINUE_NOTE =

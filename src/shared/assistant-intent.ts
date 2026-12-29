@@ -53,9 +53,12 @@ const HOURS_TOPIC = /\b(horas?|lancamentos?|mes|quinzena|apontamentos?)\b/
 const HOURS_VERB =
   /\b(fech[ae]|fechar|feche|atualiz[ae]|atualizar|complet[ae]|completar|preench[ae]|preencher|sob[ae]|subir|suba|bot[ae]|botar|apont[ae]|apontar|coloc[ae]|colocar|p[oô]e|poe|finaliz[ae]|finalizar|encerr[ae]|encerrar)\b/
 
-/** "sim", "pode", "ok, grava": resposta curta a uma proposta do assistente. */
+/**
+ * "sim", "pode", "ok, grava", "Confirmar": resposta curta a uma proposta do assistente.
+ * Inclui o infinitivo ("Confirmar", "Aprovar"), que é como o modelo costuma rotular um botão.
+ */
 const CONFIRMATION =
-  /^(sim|s|pode|ok|okay|confirmo|confirma|confirmado|manda|isso|beleza|blz|fechado|perfeito|certo|claro|bora|vai|segue|positivo|yes)\b/
+  /^(sim|s|pode|ok|okay|confirm(?:o|a|e|ar|ado|ada)|aprov(?:o|a|e|ar|ado|ada)|autoriz(?:o|a|e|ar|ado|ada)|manda|isso|beleza|blz|fechado|perfeito|certo|correto|exato|claro|bora|vai|segue|positivo|concordo|de acordo|yes)\b/
 
 const plain = (text: string): string => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
@@ -66,7 +69,7 @@ export function intentsInText(text: string): Set<Intent> {
   return found
 }
 
-const REFUSAL = /^(nao|n|cancela|cancele|deixa|esquece|esqueca|para|pare)\b/
+const REFUSAL = /^(nao|n|cancela|cancele|cancelar|deixa|esquece|esqueca|para|pare)\b/
 /** Complemento do pedido anterior: "desde o dia 14", "só no Coopanest", "de 14 a 22". */
 const COMPLEMENT =
   /^(desde|de|do|da|dia|dias|a partir|ate|so|somente|apenas|no|na|entre|para o|para a|pro|pra)\b/

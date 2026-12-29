@@ -406,6 +406,24 @@ describe('assistente (SDK da Vercel + OpenRouter) contra um modelo de mentira', 
     expect(trashed).toEqual([])
   })
 
+  it('o modelo chama uma alteração que a mensagem não liberou: nada acontece e o usuário recebe o motivo', async () => {
+    script = [
+      [
+        [
+          'horas_adicionar_dias',
+          { projeto: 'Acme', dias: [{ data: '2026-12-11', horas: 2, descricao: 'x' }] },
+        ],
+      ],
+      'Parece que a ferramenta não está disponível no momento.',
+    ]
+    const { events, proposals } = await ask('O que falta nas horas do Acme?', false, true)
+    const offered = (requests[0].tools as Array<{ function: { name: string } }>).map((t) => t.function.name)
+    expect(offered).not.toContain('horas_adicionar_dias')
+    expect(proposals).toEqual([])
+    const warnings = events.flatMap((e) => (e.type === 'warning' ? e.message : []))
+    expect(warnings.join(' ')).toMatch(/tentou criar.*não pediu.*"pode gravar"/s)
+  })
+
   it('endereço do modelo: só https (http só para este computador)', () => {
     expect(() =>
       createAssistantModel({ apiKey: 'k', model: 'm', baseURL: 'http://proxy.exemplo.com/api/v1' }),
